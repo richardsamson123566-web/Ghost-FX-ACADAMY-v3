@@ -11,7 +11,7 @@ export const FAQSection: React.FC = () => {
     },
     {
       question: 'How does the Manual Bank Payment work?',
-      answer: 'After creating your free student account, navigate to the Payment section on your dashboard. You will see our official OPay bank details (Account Name: Isreal Emmanuel, Account Number: 8087423429). Once you make the 42,000 Naira bank transfer, upload your transfer receipt on the page. Our admin team will verify it and upgrade your account to full VIP status!',
+      answer: 'After creating your free student account, navigate to the Payment section on your dashboard. You will see our official OPay bank details (Account Name: Isreal Emmanuel, Account Number: 8087423429). Once you make the 45,000 Naira bank transfer, upload your transfer receipt on the page. Our admin team will verify it and upgrade your account to full VIP status!',
     },
     {
       question: 'How fast is my payment receipt approved?',
@@ -19,7 +19,7 @@ export const FAQSection: React.FC = () => {
     },
     {
       question: 'Can Ghost FX Academy help me pass prop firm challenges?',
-      answer: 'Yes! Our curriculum is specifically dedicated to passing $50,000 to $300,000 prop firm challenges (such as FTMO, Funding Pips, and Surge Trader). You will learn drawdown algorithms and position sizing rules designed to pass Phase 1 and 2 safely.',
+      answer: 'Yes! Our curriculum is specifically dedicated to passing $500 to $1,000 prop firm challenges (such as FTMO, Funding Pips, and Surge Trader). You will learn drawdown algorithms and position sizing rules designed to pass Phase 1 and 2 safely.',
     },
     {
       question: 'What format are the lessons provided in?',
@@ -27,7 +27,7 @@ export const FAQSection: React.FC = () => {
     },
     {
       question: 'Is this a one-time fee or a monthly subscription?',
-      answer: 'The Ghost FX VIP Live Class Cohort fee is 42,000 Naira. There are no recurring monthly charges or hidden subscription fees.',
+      answer: 'The Ghost FX VIP Live Class Cohort fee is 45,000 Naira. There are no recurring monthly charges or hidden subscription fees.',
     }
   ];
 

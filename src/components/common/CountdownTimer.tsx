@@ -42,9 +42,9 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
   }, [targetTime]);
 
   return (
-    <div className="bg-[#0a100a]/90 border border-[#25F431]/40 rounded-2xl p-4 sm:p-6 shadow-2xl shadow-[#25F431]/10 backdrop-blur-md max-w-xl mx-auto my-6">
-      <div className="flex items-center justify-center space-x-2 text-[#25F431] mb-3 text-xs sm:text-sm font-semibold tracking-wider uppercase font-mono">
-        <Clock className="w-4 h-4 animate-spin text-[#25F431]" />
+    <div className="bg-[#121A2D]/90 border border-emerald-500/30 rounded-2xl p-4 sm:p-6 shadow-2xl backdrop-blur-md max-w-xl mx-auto my-6">
+      <div className="flex items-center justify-center space-x-2 text-amber-300 mb-3 text-xs sm:text-sm font-semibold tracking-wider uppercase font-mono">
+        <Clock className="w-4 h-4 text-emerald-400" />
         <span>{label}</span>
       </div>
 
@@ -55,11 +55,11 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
           { value: timeLeft.minutes, unit: 'Mins' },
           { value: timeLeft.seconds, unit: 'Secs' },
         ].map((item, index) => (
-          <div key={index} className="bg-[#060906] border border-[#25F431]/20 rounded-xl p-2 sm:p-3 shadow-inner">
+          <div key={index} className="bg-slate-900/80 border border-slate-800 rounded-xl p-2 sm:p-3 shadow-inner">
             <div className="text-xl sm:text-3xl font-extrabold text-white font-mono tracking-wider">
               {String(item.value).padStart(2, '0')}
             </div>
-            <div className="text-[10px] sm:text-xs text-[#25F431] font-bold uppercase mt-1">
+            <div className="text-[10px] sm:text-xs text-emerald-400 font-bold uppercase mt-1">
               {item.unit}
             </div>
           </div>

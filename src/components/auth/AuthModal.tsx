@@ -246,7 +246,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ initialView, onClose, onNa
                   type="text"
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
-                  placeholder="e.g. Marcus"
+                  placeholder="e.g. Chinedu"
                   className="w-full bg-[#060906] border border-[#25F431]/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#25F431]"
                   required
                 />
@@ -257,7 +257,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ initialView, onClose, onNa
                   type="text"
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
-                  placeholder="e.g. Vance"
+                  placeholder="e.g. Okafor"
                   className="w-full bg-[#060906] border border-[#25F431]/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#25F431]"
                   required
                 />
@@ -283,17 +283,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({ initialView, onClose, onNa
                   type="text"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="+1 (555) 000-0000"
+                  placeholder="+234 801 234 5678"
                   className="w-full bg-[#060906] border border-[#25F431]/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#25F431]"
                 />
               </div>
               <div>
-                <label className="block text-[10px] font-mono text-neutral-300 uppercase mb-1">Country</label>
+                <label className="block text-[10px] font-mono text-neutral-300 uppercase mb-1">Country / State</label>
                 <input
                   type="text"
                   value={country}
                   onChange={(e) => setCountry(e.target.value)}
-                  placeholder="e.g. United Kingdom"
+                  placeholder="e.g. Nigeria (Lagos, Abuja...)"
                   className="w-full bg-[#060906] border border-[#25F431]/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#25F431]"
                 />
               </div>

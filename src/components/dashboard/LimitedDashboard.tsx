@@ -111,7 +111,7 @@ export const LimitedDashboard: React.FC<LimitedDashboardProps> = ({ onGoToPaymen
               onClick={onGoToPayment}
               className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#25F431] via-[#24EE31] to-[#23ED30] text-black font-extrabold text-xs hover:brightness-110 shadow-lg shadow-[#25F431]/20 flex items-center justify-center gap-2 transition-all"
             >
-              <DollarSign className="w-4 h-4" />
+              <Shield className="w-4 h-4" />
               {paymentStatus === 'pending_approval' ? 'View Payment Details' : 'Unlock VIP Masterclass'}
             </button>
           </div>

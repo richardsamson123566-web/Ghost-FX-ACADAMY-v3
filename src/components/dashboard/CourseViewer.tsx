@@ -190,12 +190,22 @@ export const CourseViewer: React.FC<CourseViewerProps> = ({ onBack, onLessonComp
                             <span className="font-bold text-white block truncate">{pdf.name}</span>
                             <span className="text-[10px] text-neutral-400">{pdf.size} PDF</span>
                           </div>
-                          <button
-                            onClick={() => alert(`Downloading resource: ${pdf.name}`)}
-                            className="p-2 rounded-lg bg-[#091109] text-[#25F431] hover:bg-[#25F431]/20 border border-[#25F431]/30 shrink-0"
+                          <a
+                            href={pdf.url && pdf.url !== '#' ? pdf.url : '#'}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            download={pdf.name}
+                            onClick={(e) => {
+                              if (!pdf.url || pdf.url === '#') {
+                                e.preventDefault();
+                                alert(`Sample PDF Resource: "${pdf.name}". In production, this opens the uploaded file or link.`);
+                              }
+                            }}
+                            className="p-2 rounded-lg bg-[#091109] text-[#25F431] hover:bg-[#25F431]/20 border border-[#25F431]/30 shrink-0 flex items-center justify-center"
+                            title="Download PDF Resource"
                           >
                             <Download className="w-4 h-4" />
-                          </button>
+                          </a>
                         </div>
                       ))}
                     </div>

@@ -42,20 +42,20 @@ export const BenefitsSection: React.FC = () => {
   ];
 
   return (
-    <section className="py-20 text-white border-t border-neutral-900/60 relative">
+    <section className="py-20 text-white border-t border-slate-800/80 relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         <div className="text-center max-w-3xl mx-auto mb-16">
-          <span className="text-xs font-bold text-[#25F431] uppercase tracking-[0.2em] font-mono block mb-2">
+          <span className="text-xs font-bold text-amber-400 uppercase tracking-[0.2em] font-mono block mb-2">
             WHY CHOOSE GHOST FX ACADEMY
           </span>
           <h2 className="text-3xl sm:text-5xl font-extrabold font-serif tracking-tight">
             Designed for Traders Who Demand <br />
-            <span className="bg-gradient-to-r from-[#25F431] via-[#24EE31] to-[#23ED30] bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-amber-200 via-emerald-300 to-emerald-400 bg-clip-text text-transparent">
               Institutional Precision
             </span>
           </h2>
-          <p className="mt-4 text-neutral-300 text-sm sm:text-base leading-relaxed">
+          <p className="mt-4 text-slate-300 text-sm sm:text-base leading-relaxed">
             Eliminate indicators, messy trendlines, and emotional guesswork. Learn the exact algorithmic mechanics governing forex, commodities, and indices.
           </p>
         </div>
@@ -65,23 +65,21 @@ export const BenefitsSection: React.FC = () => {
           {benefits.map((benefit, idx) => (
             <div
               key={idx}
-              className="bg-[#091109]/85 border border-[#25F431]/25 hover:border-[#25F431]/70 rounded-2xl p-6 transition-all duration-300 hover:-translate-y-1 group relative overflow-hidden backdrop-blur-md shadow-xl shadow-black/40"
+              className="bg-[#121A2D]/90 border border-slate-800/80 hover:border-emerald-500/40 rounded-2xl p-6 transition-all duration-300 hover:-translate-y-1 group relative overflow-hidden backdrop-blur-md shadow-xl"
             >
-              <div className="absolute top-0 right-0 w-24 h-24 bg-[#25F431]/5 rounded-bl-full pointer-events-none group-hover:bg-[#25F431]/15 transition-all" />
-              
-              <div className="w-12 h-12 rounded-xl bg-[#060906] border border-[#25F431]/40 flex items-center justify-center text-[#25F431] mb-5 group-hover:scale-110 transition-transform shadow-lg shadow-[#25F431]/15">
-                <benefit.icon className="w-6 h-6" />
+              <div className="w-12 h-12 rounded-xl bg-slate-900 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-5 group-hover:scale-110 transition-transform">
+                <benefit.icon className="w-6 h-6 text-emerald-400" />
               </div>
 
-              <span className="inline-block text-[10px] font-mono font-bold text-[#25F431] uppercase tracking-wider bg-[#060906] px-2.5 py-1 rounded border border-[#25F431]/30 mb-3">
+              <span className="inline-block text-[10px] font-mono font-bold text-amber-300 uppercase tracking-wider bg-amber-500/10 px-2.5 py-1 rounded-md border border-amber-500/20 mb-3">
                 {benefit.tag}
               </span>
 
-              <h3 className="text-lg font-bold text-white mb-2 font-serif group-hover:text-[#25F431] transition-colors">
+              <h3 className="text-lg font-bold text-white mb-2 font-serif group-hover:text-emerald-400 transition-colors">
                 {benefit.title}
               </h3>
 
-              <p className="text-xs text-neutral-300 leading-relaxed">
+              <p className="text-xs text-slate-300 leading-relaxed">
                 {benefit.description}
               </p>
             </div>

@@ -11,7 +11,7 @@ export const StudentSettings: React.FC = () => {
   // Profile Form
   const [displayName, setDisplayName] = useState(user?.settings?.displayName || `${user?.firstName} ${user?.lastName}`);
   const [phone, setPhone] = useState(user?.phone || '');
-  const [country, setCountry] = useState(user?.country || 'United States');
+  const [country, setCountry] = useState(user?.country || 'Nigeria');
 
   // Security Form
   const [currentPassword, setCurrentPassword] = useState('');

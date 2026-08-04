@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { Shield, Users, DollarSign, CheckCircle2, XCircle, Search, Eye, Megaphone, Building, RefreshCw, AlertCircle, Trash2, Edit3, Award, FileText, Download } from 'lucide-react';
+import { Shield, Users, DollarSign, CheckCircle2, XCircle, Search, Eye, Megaphone, Building, RefreshCw, AlertCircle, Trash2, Edit3, Award, FileText, Download, BookOpen, Video, Plus, Upload, Key, Lock, Check } from 'lucide-react';
 import { api } from '../../services/api';
-import { PaymentReceipt, User, Announcement } from '../../types';
+import { PaymentReceipt, User, Announcement, Course, Lesson } from '../../types';
 
 export const AdminPanel: React.FC = () => {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<'overview' | 'receipts' | 'students' | 'announcements' | 'bank'>('receipts');
+  const [activeTab, setActiveTab] = useState<'overview' | 'receipts' | 'students' | 'announcements' | 'bank' | 'courses'>('receipts');
 
   // Stats
   const [stats, setStats] = useState<any>(null);
@@ -17,9 +17,26 @@ export const AdminPanel: React.FC = () => {
   const [rejectReason, setRejectReason] = useState('');
   const [rejecting, setRejecting] = useState(false);
 
-  // Students
+  // Students & Password Management
   const [students, setStudents] = useState<User[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [passwordModalStudent, setPasswordModalStudent] = useState<User | null>(null);
+  const [newStudentPassword, setNewStudentPassword] = useState('');
+  const [passwordMsg, setPasswordMsg] = useState('');
+
+  // Course & Lesson Management
+  const [coursesList, setCoursesList] = useState<Course[]>([]);
+  const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null);
+  const [lessonForm, setLessonForm] = useState<Partial<Lesson>>({
+    title: '',
+    duration: '',
+    videoUrl: '',
+    description: '',
+    isFreePreview: false,
+  });
+  const [newPdfName, setNewPdfName] = useState('');
+  const [newPdfUrl, setNewPdfUrl] = useState('');
+  const [pdfUploading, setPdfUploading] = useState(false);
 
   // Announcements Form
   const [annTitle, setAnnTitle] = useState('');
@@ -44,17 +61,19 @@ export const AdminPanel: React.FC = () => {
   const fetchAllData = async () => {
     setLoading(true);
     try {
-      const [statsRes, receiptsRes, studentsRes, bankRes] = await Promise.all([
+      const [statsRes, receiptsRes, studentsRes, bankRes, coursesRes] = await Promise.all([
         api.getAdminStats(),
         api.getAdminReceipts(),
         api.getAdminStudents(searchQuery),
         api.getBankDetails(),
+        api.getCourses(),
       ]);
 
       setStats(statsRes);
       setReceipts(receiptsRes.receipts || []);
       setStudents(studentsRes.students || []);
       setBankForm(bankRes);
+      setCoursesList(coursesRes.courses || []);
     } catch (err: any) {
       setError(err.message || 'Failed to fetch admin data.');
     } finally {
@@ -116,6 +135,102 @@ export const AdminPanel: React.FC = () => {
   };
 
   // Update Bank Details
+  // Course & Lesson Handlers
+  const handleSelectLessonToEdit = (lesson: Lesson) => {
+    setSelectedLesson(lesson);
+    setLessonForm({
+      title: lesson.title,
+      duration: lesson.duration,
+      videoUrl: lesson.videoUrl,
+      description: lesson.description,
+      isFreePreview: !!lesson.isFreePreview,
+    });
+    setMsg('');
+    setError('');
+  };
+
+  const handleSaveLesson = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedLesson) return;
+    setMsg('');
+    setError('');
+    try {
+      const res = await api.updateLesson(selectedLesson.id, lessonForm);
+      setMsg(res.message || 'Lesson updated successfully!');
+      // Refresh local list
+      await fetchAllData();
+      setSelectedLesson(prev => prev ? { ...prev, ...lessonForm } : null);
+    } catch (err: any) {
+      setError(err.message || 'Failed to update lesson');
+    }
+  };
+
+  const handleAddPdfResource = async (name: string, url: string, size?: string) => {
+    if (!selectedLesson) return;
+    try {
+      const res = await api.attachLessonResource(selectedLesson.id, { name, url, size: size || '1.5 MB' });
+      setMsg(res.message || 'PDF Resource attached!');
+      const updatedPdfs = [...(selectedLesson.pdfResources || []), { name, url, size: size || '1.5 MB' }];
+      setSelectedLesson({ ...selectedLesson, pdfResources: updatedPdfs });
+      setNewPdfName('');
+      setNewPdfUrl('');
+      await fetchAllData();
+    } catch (err: any) {
+      setError(err.message || 'Failed to attach PDF resource');
+    }
+  };
+
+  const handlePdfFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !selectedLesson) return;
+
+    setPdfUploading(true);
+    const sizeMb = (file.size / (1024 * 1024)).toFixed(1) + ' MB';
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = reader.result as string;
+      await handleAddPdfResource(file.name, dataUrl, sizeMb);
+      setPdfUploading(false);
+    };
+    reader.onerror = () => {
+      setError('Failed to read file.');
+      setPdfUploading(false);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemovePdfResource = async (indexToRemove: number) => {
+    if (!selectedLesson || !selectedLesson.pdfResources) return;
+    const updatedPdfs = selectedLesson.pdfResources.filter((_, idx) => idx !== indexToRemove);
+    try {
+      await api.updateLesson(selectedLesson.id, { pdfResources: updatedPdfs });
+      setSelectedLesson({ ...selectedLesson, pdfResources: updatedPdfs });
+      setMsg('Resource removed successfully.');
+      await fetchAllData();
+    } catch (err: any) {
+      setError('Failed to remove resource.');
+    }
+  };
+
+  // Admin Reset Student Password Handler
+  const handleAdminChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!passwordModalStudent || !newStudentPassword) return;
+    setPasswordMsg('');
+    setError('');
+    try {
+      const res = await api.adminResetStudentPassword(passwordModalStudent.id, newStudentPassword);
+      setPasswordMsg(res.message || 'Password reset successfully!');
+      setNewStudentPassword('');
+      setTimeout(() => {
+        setPasswordModalStudent(null);
+        setPasswordMsg('');
+      }, 2000);
+    } catch (err: any) {
+      setError(err.message || 'Failed to update student password.');
+    }
+  };
+
   const handleUpdateBank = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -238,6 +353,7 @@ export const AdminPanel: React.FC = () => {
         {[
           { id: 'receipts', label: `Pending Receipts (${stats?.pendingReceipts || 0})`, icon: DollarSign },
           { id: 'students', label: 'Student Directory', icon: Users },
+          { id: 'courses', label: 'Course & Resource Uploads', icon: BookOpen },
           { id: 'announcements', label: 'Broadcast Announcements', icon: Megaphone },
           { id: 'bank', label: 'Bank Details Config', icon: Building },
         ].map((tab) => (
@@ -459,7 +575,8 @@ export const AdminPanel: React.FC = () => {
                   <th className="p-3">Country</th>
                   <th className="p-3">Status</th>
                   <th className="p-3">Registered</th>
-                  <th className="p-3 text-right">VIP Toggle</th>
+                  <th className="p-3">Manage Password</th>
+                  <th className="p-3 text-right">VIP Access</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#25F431]/20">
@@ -478,6 +595,19 @@ export const AdminPanel: React.FC = () => {
                     <td className="p-3 font-mono text-[10px] text-neutral-400">
                       {new Date(st.createdAt).toLocaleDateString()}
                     </td>
+                    <td className="p-3">
+                      <button
+                        onClick={() => {
+                          setPasswordModalStudent(st);
+                          setNewStudentPassword('');
+                          setPasswordMsg('');
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-[#25F431]/15 hover:bg-[#25F431]/30 border border-[#25F431]/30 text-[#25F431] text-[10px] font-bold font-mono flex items-center gap-1.5 transition-all"
+                        title="Reset or change student password"
+                      >
+                        <Key className="w-3 h-3 text-[#25F431]" /> Change Password
+                      </button>
+                    </td>
                     <td className="p-3 text-right">
                       <button
                         onClick={() => handleToggleVip(st.id, st.isVip)}
@@ -493,6 +623,73 @@ export const AdminPanel: React.FC = () => {
               </tbody>
             </table>
           </div>
+
+          {/* Student Password Reset Modal */}
+          {passwordModalStudent && (
+            <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+              <div className="bg-[#091109] border-2 border-[#25F431] rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl shadow-[#25F431]/30 animate-in fade-in zoom-in-95">
+                <div className="flex items-center justify-between border-b border-[#25F431]/20 pb-3">
+                  <div className="flex items-center gap-2">
+                    <Key className="w-5 h-5 text-[#25F431]" />
+                    <h3 className="text-base font-bold text-white font-serif">Manage Student Password</h3>
+                  </div>
+                  <button
+                    onClick={() => setPasswordModalStudent(null)}
+                    className="text-neutral-400 hover:text-white text-lg font-bold"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div className="bg-[#060906] p-3 rounded-xl border border-[#25F431]/20 text-xs space-y-1">
+                  <p className="text-neutral-300 font-semibold">Student: <span className="text-white font-bold">{passwordModalStudent.firstName} {passwordModalStudent.lastName}</span></p>
+                  <p className="text-neutral-300 font-mono">Email: <span className="text-[#25F431] font-bold">{passwordModalStudent.email}</span></p>
+                </div>
+
+                {passwordMsg && (
+                  <div className="p-3 bg-[#25F431]/20 border border-[#25F431] text-[#25F431] text-xs font-bold rounded-xl flex items-center gap-2">
+                    <Check className="w-4 h-4 shrink-0" /> {passwordMsg}
+                  </div>
+                )}
+
+                <form onSubmit={handleAdminChangePassword} className="space-y-4">
+                  <div>
+                    <label className="block text-[11px] font-mono text-neutral-300 uppercase mb-1">
+                      New Student Password
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-neutral-400 absolute left-3 top-2.5" />
+                      <input
+                        type="text"
+                        value={newStudentPassword}
+                        onChange={(e) => setNewStudentPassword(e.target.value)}
+                        placeholder="Enter new strong password (min 6 chars)"
+                        className="w-full bg-[#060906] border border-[#25F431]/40 rounded-xl pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-[#25F431] font-mono"
+                        required
+                        minLength={6}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex gap-2 justify-end pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setPasswordModalStudent(null)}
+                      className="px-4 py-2 rounded-xl bg-[#060906] border border-neutral-700 text-neutral-300 text-xs hover:text-white"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-5 py-2 rounded-xl bg-[#25F431] text-black font-extrabold text-xs hover:brightness-110 shadow-lg shadow-[#25F431]/20"
+                    >
+                      Update Password Now
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -633,6 +830,302 @@ export const AdminPanel: React.FC = () => {
             Save Bank Details
           </button>
         </form>
+      )}
+
+      {/* TAB 5: COURSE & LESSON RESOURCE MANAGER */}
+      {activeTab === 'courses' && (
+        <div className="space-y-6">
+          <div className="bg-[#091109]/85 border border-[#25F431]/30 rounded-3xl p-6 shadow-xl backdrop-blur-md space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#25F431]/20 pb-4">
+              <div>
+                <h2 className="text-lg font-bold font-serif text-white flex items-center gap-2">
+                  <BookOpen className="w-5 h-5 text-[#25F431]" /> Institutional Curriculum & Lesson Resource Manager
+                </h2>
+                <p className="text-xs text-neutral-300 mt-1">
+                  Upload lesson videos, attach PDF study guides, cheat sheets, or trading playbooks for your students.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              
+              {/* Left Column: Modules & Lessons Selector */}
+              <div className="space-y-3 bg-[#060906] border border-[#25F431]/30 p-4 rounded-2xl max-h-[600px] overflow-y-auto">
+                <span className="text-[10px] font-mono text-[#25F431] font-bold uppercase tracking-wider block">
+                  Select a Lesson to Edit
+                </span>
+
+                {coursesList.length === 0 ? (
+                  <div className="text-xs text-neutral-400 p-4 text-center">Loading courses...</div>
+                ) : (
+                  coursesList.map((course) => (
+                    <div key={course.id} className="space-y-3">
+                      <h4 className="text-xs font-bold text-white border-b border-[#25F431]/20 pb-1 font-serif">
+                        {course.title}
+                      </h4>
+                      
+                      {course.modules?.map((mod) => (
+                        <div key={mod.id} className="space-y-1 pl-2">
+                          <span className="text-[11px] font-mono text-neutral-300 block font-semibold">
+                            {mod.title}
+                          </span>
+                          
+                          <div className="space-y-1 pl-2">
+                            {mod.lessons?.map((les) => {
+                              const isSelected = selectedLesson?.id === les.id;
+                              return (
+                                <button
+                                  key={les.id}
+                                  onClick={() => handleSelectLessonToEdit(les)}
+                                  className={`w-full text-left px-3 py-2 rounded-xl text-xs flex items-center justify-between transition-all ${
+                                    isSelected
+                                      ? 'bg-[#25F431]/20 border border-[#25F431] text-[#25F431] font-bold'
+                                      : 'bg-[#091109] border border-[#25F431]/20 text-neutral-300 hover:text-white'
+                                  }`}
+                                >
+                                  <div className="truncate pr-2">
+                                    <span className="block truncate">{les.title}</span>
+                                    <span className="text-[9px] text-neutral-400 font-mono">
+                                      {les.pdfResources?.length || 0} PDFs • {les.duration}
+                                    </span>
+                                  </div>
+                                  <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-70" />
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Right Column: Selected Lesson Editor & PDF Uploader */}
+              <div className="lg:col-span-2 space-y-6">
+                {selectedLesson ? (
+                  <form onSubmit={handleSaveLesson} className="bg-[#060906] border border-[#25F431]/30 p-5 rounded-2xl space-y-5">
+                    
+                    <div className="flex items-center justify-between border-b border-[#25F431]/20 pb-3">
+                      <div>
+                        <span className="text-[10px] font-mono text-[#25F431] font-bold uppercase">
+                          Editing Lesson ID: {selectedLesson.id}
+                        </span>
+                        <h3 className="text-base font-bold text-white font-serif">{selectedLesson.title}</h3>
+                      </div>
+                      <span className="text-xs px-2.5 py-1 rounded-full bg-[#25F431]/20 border border-[#25F431] text-[#25F431] font-mono font-bold">
+                        {selectedLesson.duration}
+                      </span>
+                    </div>
+
+                    {/* Lesson Meta Fields */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-[11px] font-mono text-neutral-300 uppercase mb-1">
+                          Lesson Title
+                        </label>
+                        <input
+                          type="text"
+                          value={lessonForm.title || ''}
+                          onChange={(e) => setLessonForm({ ...lessonForm, title: e.target.value })}
+                          className="w-full bg-[#091109] border border-[#25F431]/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#25F431]"
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-mono text-neutral-300 uppercase mb-1">
+                          Duration (e.g. 24:15)
+                        </label>
+                        <input
+                          type="text"
+                          value={lessonForm.duration || ''}
+                          onChange={(e) => setLessonForm({ ...lessonForm, duration: e.target.value })}
+                          className="w-full bg-[#091109] border border-[#25F431]/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#25F431]"
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    {/* Video URL or MP4 upload */}
+                    <div>
+                      <label className="block text-[11px] font-mono text-neutral-300 uppercase mb-1 flex items-center justify-between">
+                        <span>Video Stream URL (MP4 / YouTube / Vimeo / CDN)</span>
+                        <span className="text-[10px] text-[#25F431] font-mono">Supported Format: MP4, WebM, HLS</span>
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={lessonForm.videoUrl || ''}
+                          onChange={(e) => setLessonForm({ ...lessonForm, videoUrl: e.target.value })}
+                          placeholder="https://example.com/videos/lesson.mp4"
+                          className="w-full bg-[#091109] border border-[#25F431]/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#25F431]"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-mono text-neutral-300 uppercase mb-1">
+                        Lesson Overview / Key Concepts
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={lessonForm.description || ''}
+                        onChange={(e) => setLessonForm({ ...lessonForm, description: e.target.value })}
+                        className="w-full bg-[#091109] border border-[#25F431]/30 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-[#25F431]"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1">
+                      <input
+                        type="checkbox"
+                        id="isFreePreview"
+                        checked={lessonForm.isFreePreview || false}
+                        onChange={(e) => setLessonForm({ ...lessonForm, isFreePreview: e.target.checked })}
+                        className="w-4 h-4 accent-[#25F431] rounded"
+                      />
+                      <label htmlFor="isFreePreview" className="text-xs text-neutral-300 font-mono">
+                        Allow Free Student Preview (Non-VIP students can watch)
+                      </label>
+                    </div>
+
+                    <div className="pt-2">
+                      <button
+                        type="submit"
+                        className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#25F431] via-[#24EE31] to-[#23ED30] text-black font-extrabold text-xs hover:brightness-110 shadow-md shadow-[#25F431]/20"
+                      >
+                        Save Lesson Details
+                      </button>
+                    </div>
+
+                    {/* PDF / STUDY GUIDE RESOURCE UPLOADER */}
+                    <div className="border-t border-[#25F431]/20 pt-5 space-y-4">
+                      <div className="flex items-center justify-between">
+                        <h4 className="text-xs font-bold text-[#25F431] uppercase font-mono flex items-center gap-2">
+                          <FileText className="w-4 h-4" /> Downloadable PDF Resources ({selectedLesson.pdfResources?.length || 0})
+                        </h4>
+                      </div>
+
+                      {/* Attached PDFs List */}
+                      {selectedLesson.pdfResources && selectedLesson.pdfResources.length > 0 ? (
+                        <div className="space-y-2">
+                          {selectedLesson.pdfResources.map((pdf, idx) => (
+                            <div
+                              key={idx}
+                              className="bg-[#091109] border border-[#25F431]/30 p-3 rounded-xl flex items-center justify-between text-xs"
+                            >
+                              <div className="flex items-center gap-3 truncate pr-2">
+                                <FileText className="w-4 h-4 text-[#25F431] shrink-0" />
+                                <div className="truncate">
+                                  <span className="font-bold text-white block truncate">{pdf.name}</span>
+                                  <span className="text-[10px] text-neutral-400 font-mono">{pdf.size} PDF Resource</span>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center space-x-2 shrink-0">
+                                <a
+                                  href={pdf.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  download={pdf.name}
+                                  className="p-1.5 rounded-lg bg-[#060906] text-[#25F431] hover:bg-[#25F431]/20 border border-[#25F431]/30"
+                                  title="Download / View PDF"
+                                >
+                                  <Download className="w-3.5 h-3.5" />
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemovePdfResource(idx)}
+                                  className="p-1.5 rounded-lg bg-red-950/40 text-red-400 hover:bg-red-900/60 border border-red-800/40"
+                                  title="Delete Resource"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-neutral-400 italic bg-[#091109] p-3 rounded-xl border border-[#25F431]/10">
+                          No PDF resources attached to this lesson yet.
+                        </p>
+                      )}
+
+                      {/* File Upload Trigger & Manual Link Input */}
+                      <div className="bg-[#091109] border border-[#25F431]/30 p-4 rounded-xl space-y-3">
+                        <span className="text-[11px] font-mono text-[#25F431] font-bold uppercase block">
+                          Upload New PDF Resource Document
+                        </span>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                          {/* File Drag / Browse Input */}
+                          <label className="border-2 border-dashed border-[#25F431]/40 hover:border-[#25F431] rounded-xl p-4 text-center cursor-pointer bg-[#060906] transition-all flex flex-col items-center justify-center gap-1 group">
+                            <Upload className="w-5 h-5 text-[#25F431] group-hover:scale-110 transition-transform" />
+                            <span className="text-xs font-bold text-white">Select PDF File From Computer</span>
+                            <span className="text-[10px] text-neutral-400 font-mono">Supports .pdf documents</span>
+                            <input
+                              type="file"
+                              accept="application/pdf"
+                              onChange={handlePdfFileSelect}
+                              disabled={pdfUploading}
+                              className="hidden"
+                            />
+                          </label>
+
+                          {/* Or Enter Custom URL / Drive Link */}
+                          <div className="space-y-2">
+                            <span className="text-[10px] text-neutral-400 font-mono block">OR Attach External PDF Link / Google Drive URL</span>
+                            <input
+                              type="text"
+                              placeholder="Document Name (e.g. SMC Playbook.pdf)"
+                              value={newPdfName}
+                              onChange={(e) => setNewPdfName(e.target.value)}
+                              className="w-full bg-[#060906] border border-[#25F431]/30 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#25F431]"
+                            />
+                            <input
+                              type="text"
+                              placeholder="PDF URL (https://...)"
+                              value={newPdfUrl}
+                              onChange={(e) => setNewPdfUrl(e.target.value)}
+                              className="w-full bg-[#060906] border border-[#25F431]/30 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#25F431]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (newPdfName && newPdfUrl) {
+                                  handleAddPdfResource(newPdfName, newPdfUrl);
+                                } else {
+                                  setError('Please enter document name and URL');
+                                }
+                              }}
+                              className="w-full py-1.5 rounded-xl bg-[#25F431]/20 border border-[#25F431] text-[#25F431] font-bold text-xs hover:bg-[#25F431]/30 flex items-center justify-center gap-1"
+                            >
+                              <Plus className="w-3.5 h-3.5" /> Attach External PDF Link
+                            </button>
+                          </div>
+                        </div>
+
+                        {pdfUploading && (
+                          <div className="text-xs text-[#25F431] animate-pulse flex items-center gap-2 font-mono">
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Uploading PDF document...
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                  </form>
+                ) : (
+                  <div className="bg-[#060906] border border-[#25F431]/20 rounded-2xl p-12 text-center text-neutral-400 space-y-2">
+                    <BookOpen className="w-8 h-8 mx-auto text-[#25F431]/60" />
+                    <p className="text-sm font-semibold text-white">No Lesson Selected</p>
+                    <p className="text-xs">Select any lesson from the module list on the left to upload resources or edit video details.</p>
+                  </div>
+                )}
+              </div>
+
+            </div>
+          </div>
+        </div>
       )}
 
     </div>

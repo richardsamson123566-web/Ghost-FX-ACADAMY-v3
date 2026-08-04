@@ -75,7 +75,7 @@ export const PaymentPage: React.FC<PaymentPageProps> = ({ onBack, onPaymentSucce
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-[#060906] p-4 rounded-2xl border border-[#25F431]/30">
           <div>
             <span className="text-[10px] font-mono text-neutral-400 uppercase block">Total Payable Amount</span>
-            <span className="text-3xl font-extrabold text-[#25F431] font-mono">₦{(bank?.feeAmount || 42000).toLocaleString()} Naira</span>
+            <span className="text-3xl font-extrabold text-[#25F431] font-mono">₦{(bank?.feeAmount || 45000).toLocaleString()} Naira</span>
           </div>
           <div className="flex items-center gap-2 text-xs text-[#25F431] font-mono bg-[#091109] px-3 py-1.5 rounded border border-[#25F431]/30">
             <Clock className="w-4 h-4 text-[#25F431]" />

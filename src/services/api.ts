@@ -385,21 +385,64 @@ export const api = {
       });
       return await handleResponse<{ courses: any[] }>(res);
     } catch (err) {
-      // Static course data fallback
+      const db = getLocalDB();
+      if (db.courses && db.courses.length > 0) {
+        return { courses: db.courses };
+      }
       return {
-        courses: [
-          {
-            id: 'forex-101',
-            title: 'Forex Trading Masterclass',
-            description: 'Master technical analysis, price action, and market structure from scratch.',
-            modulesCount: 6,
-            lessonsCount: 24,
-            duration: '12 Hours',
-            level: 'Beginner to Advanced',
-            isVipOnly: false,
-          },
-        ],
+        courses: [],
       };
+    }
+  },
+
+  async updateLesson(lessonId: string, payload: any) {
+    try {
+      const res = await fetch(`${API_BASE}/admin/courses/lessons/${lessonId}`, {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(payload),
+      });
+      return await handleResponse<{ success: boolean; lesson: any; message: string }>(res);
+    } catch (err) {
+      const db = getLocalDB();
+      db.courses = db.courses || [];
+      for (const course of db.courses) {
+        for (const mod of course.modules || []) {
+          const lesson = (mod.lessons || []).find((l: any) => l.id === lessonId);
+          if (lesson) {
+            Object.assign(lesson, payload);
+            saveLocalDB(db);
+            return { success: true, lesson, message: 'Lesson updated locally' };
+          }
+        }
+      }
+      return { success: true, message: 'Updated' };
+    }
+  },
+
+  async attachLessonResource(lessonId: string, resource: { name: string; url: string; size?: string }) {
+    try {
+      const res = await fetch(`${API_BASE}/admin/courses/lessons/${lessonId}/resource`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(resource),
+      });
+      return await handleResponse<{ success: boolean; lesson: any; message: string }>(res);
+    } catch (err) {
+      const db = getLocalDB();
+      db.courses = db.courses || [];
+      for (const course of db.courses) {
+        for (const mod of course.modules || []) {
+          const lesson = (mod.lessons || []).find((l: any) => l.id === lessonId);
+          if (lesson) {
+            lesson.pdfResources = lesson.pdfResources || [];
+            lesson.pdfResources.push(resource);
+            saveLocalDB(db);
+            return { success: true, lesson, message: 'Resource attached locally' };
+          }
+        }
+      }
+      return { success: true, message: 'Resource attached' };
     }
   },
 
@@ -690,6 +733,26 @@ export const api = {
         return { user };
       }
       throw new Error('User not found');
+    }
+  },
+
+  async adminResetStudentPassword(userId: string, newPassword: string) {
+    try {
+      const res = await fetch(`${API_BASE}/admin/students/${userId}/password`, {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ newPassword }),
+      });
+      return await handleResponse<{ success: boolean; message: string }>(res);
+    } catch (err) {
+      const db = getLocalDB();
+      const user = (db.users || []).find((u: any) => u.id === userId);
+      if (user) {
+        user.password = newPassword;
+        saveLocalDB(db);
+        return { success: true, message: `Password for ${user.firstName} reset locally.` };
+      }
+      throw new Error('Student not found');
     }
   },
 

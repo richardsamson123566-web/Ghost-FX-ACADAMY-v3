@@ -45,7 +45,7 @@ export const CurriculumSection: React.FC<CurriculumSectionProps> = ({ onOpenAuth
     },
     {
       title: 'Module 4: Funded Account Mastery & Psychology',
-      description: 'Rules for passing FTMO, Surge, MFF challenges and maintaining $100k+ funded status.',
+      description: 'Rules for passing FTMO, Surge, MFF challenges and maintaining $500 - $1,000 funded status.',
       lessonsCount: 3,
       duration: '1h 31m',
       lessons: [
@@ -57,40 +57,40 @@ export const CurriculumSection: React.FC<CurriculumSectionProps> = ({ onOpenAuth
   ];
 
   return (
-    <section className="py-20 text-white border-t border-neutral-900/60">
+    <section className="py-20 text-white border-t border-slate-800/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         <div className="text-center max-w-3xl mx-auto mb-16">
-          <span className="text-xs font-bold text-[#25F431] uppercase tracking-[0.2em] font-mono block mb-2">
+          <span className="text-xs font-bold text-amber-400 uppercase tracking-[0.2em] font-mono block mb-2">
             INSTITUTIONAL CURRICULUM
           </span>
           <h2 className="text-3xl sm:text-5xl font-extrabold font-serif tracking-tight">
             Master Every Stage of <br />
-            <span className="bg-gradient-to-r from-[#25F431] via-[#24EE31] to-[#23ED30] bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-amber-200 via-emerald-300 to-emerald-400 bg-clip-text text-transparent">
               Institutional Order Flow
             </span>
           </h2>
-          <p className="mt-4 text-neutral-300 text-sm sm:text-base leading-relaxed">
-            <strong className="font-extrabold text-white">Ghost FX Academy</strong> official live classes start from <strong className="text-[#25F431] font-extrabold">August 25th</strong>. Includes 4 Comprehensive Modules, 12 Video Masterclasses, Downloadable PDFs, and Live Class Archives.
+          <p className="mt-4 text-slate-300 text-sm sm:text-base leading-relaxed">
+            <strong className="font-semibold text-white">Ghost FX Academy</strong> official live classes start <strong className="text-amber-300 font-bold">August 25th</strong>. Includes 4 Comprehensive Modules, 12 Video Masterclasses, Downloadable PDFs, and Live Class Archives.
           </p>
         </div>
 
         {/* Video Preview Modal */}
         {activePreviewVideo && (
-          <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
-            <div className="bg-[#0c130c] border border-[#25F431]/40 rounded-2xl max-w-3xl w-full p-4 relative shadow-2xl">
-              <div className="flex justify-between items-center mb-3 pb-2 border-b border-neutral-800">
-                <span className="text-xs font-bold text-[#25F431] font-mono uppercase">
+          <div className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+            <div className="bg-[#0E1526] border border-slate-700 rounded-2xl max-w-3xl w-full p-5 relative shadow-2xl">
+              <div className="flex justify-between items-center mb-3 pb-2 border-b border-slate-800">
+                <span className="text-xs font-bold text-emerald-400 font-mono uppercase">
                   FREE PREVIEW LESSON 1.1
                 </span>
                 <button
                   onClick={() => setActivePreviewVideo(null)}
-                  className="text-neutral-400 hover:text-white text-xs font-bold px-2 py-1 bg-neutral-800 rounded"
+                  className="text-slate-400 hover:text-white text-xs font-bold px-2.5 py-1 bg-slate-800 rounded-lg"
                 >
                   Close ✕
                 </button>
               </div>
-              <div className="aspect-video bg-black rounded-xl overflow-hidden border border-neutral-800">
+              <div className="aspect-video bg-black rounded-xl overflow-hidden border border-slate-800">
                 <video
                   src={activePreviewVideo}
                   controls
@@ -98,7 +98,7 @@ export const CurriculumSection: React.FC<CurriculumSectionProps> = ({ onOpenAuth
                   className="w-full h-full object-cover"
                 />
               </div>
-              <p className="text-xs text-neutral-400 mt-3">
+              <p className="text-xs text-slate-400 mt-3">
                 Unlock the rest of Module 1, 2, 3, and 4 by registering your free student account or upgrading to VIP status.
               </p>
             </div>
@@ -112,53 +112,53 @@ export const CurriculumSection: React.FC<CurriculumSectionProps> = ({ onOpenAuth
             return (
               <div
                 key={idx}
-                className="bg-[#091109]/85 border border-[#25F431]/25 rounded-2xl overflow-hidden transition-colors backdrop-blur-md shadow-xl"
+                className="bg-[#121A2D]/90 border border-slate-800/80 rounded-2xl overflow-hidden transition-colors backdrop-blur-md shadow-xl"
               >
                 <button
                   onClick={() => setOpenModule(isOpen ? null : idx)}
-                  className="w-full text-left p-6 flex items-center justify-between hover:bg-[#25F431]/5 transition-colors"
+                  className="w-full text-left p-6 flex items-center justify-between hover:bg-slate-800/50 transition-colors"
                 >
                   <div className="space-y-1">
-                    <span className="text-[11px] font-mono text-[#25F431] font-bold uppercase tracking-wider block">
+                    <span className="text-[11px] font-mono text-amber-400 font-bold uppercase tracking-wider block">
                       Module {idx + 1}
                     </span>
                     <h3 className="text-lg font-bold text-white font-serif">{mod.title}</h3>
-                    <p className="text-xs text-neutral-300">{mod.description}</p>
+                    <p className="text-xs text-slate-300">{mod.description}</p>
                   </div>
 
                   <div className="flex items-center space-x-4 shrink-0">
-                    <span className="text-xs text-neutral-400 font-mono hidden sm:inline">
+                    <span className="text-xs text-slate-400 font-mono hidden sm:inline">
                       {mod.lessonsCount} Lessons • {mod.duration}
                     </span>
-                    <div className="p-2 rounded-lg bg-[#060906] border border-[#25F431]/30 text-[#25F431]">
+                    <div className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-emerald-400">
                       {isOpen ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
                     </div>
                   </div>
                 </button>
 
                 {isOpen && (
-                  <div className="px-6 pb-6 pt-2 border-t border-[#25F431]/20 bg-[#060906]/80 space-y-3">
+                  <div className="px-6 pb-6 pt-2 border-t border-slate-800 bg-slate-900/60 space-y-3">
                     {mod.lessons.map((lesson) => (
                       <div
                         key={lesson.id}
-                        className="flex items-center justify-between p-3.5 rounded-xl bg-[#091109] border border-[#25F431]/20 text-xs hover:border-[#25F431]/50 transition-colors"
+                        className="flex items-center justify-between p-3.5 rounded-xl bg-[#0E1526] border border-slate-800 text-xs hover:border-emerald-500/40 transition-colors"
                       >
                         <div className="flex items-center space-x-3">
                           {lesson.freePreview ? (
                             <button
                               onClick={() => setActivePreviewVideo(lesson.videoUrl || '')}
-                              className="p-2 rounded-lg bg-[#25F431]/20 text-[#25F431] hover:bg-[#25F431]/40 transition-colors"
+                              className="p-2 rounded-lg bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/40 transition-colors"
                             >
-                              <Play className="w-4 h-4 fill-[#25F431]" />
+                              <Play className="w-4 h-4 fill-emerald-400" />
                             </button>
                           ) : (
-                            <div className="p-2 rounded-lg bg-neutral-900 text-neutral-600">
+                            <div className="p-2 rounded-lg bg-slate-800 text-slate-500">
                               <Lock className="w-4 h-4" />
                             </div>
                           )}
                           <div>
                             <span className="font-semibold text-white block">{lesson.title}</span>
-                            <span className="text-[10px] text-neutral-400 font-mono">{lesson.duration}</span>
+                            <span className="text-[10px] text-slate-400 font-mono">{lesson.duration}</span>
                           </div>
                         </div>
 
@@ -166,12 +166,12 @@ export const CurriculumSection: React.FC<CurriculumSectionProps> = ({ onOpenAuth
                           {lesson.freePreview ? (
                             <button
                               onClick={() => setActivePreviewVideo(lesson.videoUrl || '')}
-                              className="px-3 py-1 rounded bg-[#25F431] text-black font-extrabold text-[11px] hover:brightness-110"
+                              className="px-3 py-1 rounded-md bg-emerald-500 text-slate-950 font-bold text-[11px] hover:brightness-110"
                             >
                               Free Preview
                             </button>
                           ) : (
-                            <span className="text-[10px] font-mono text-neutral-400 bg-neutral-900 px-2 py-1 rounded border border-neutral-800">
+                            <span className="text-[10px] font-mono text-slate-400 bg-slate-800 px-2 py-1 rounded-md border border-slate-700">
                               VIP Required
                             </span>
                           )}
@@ -186,19 +186,21 @@ export const CurriculumSection: React.FC<CurriculumSectionProps> = ({ onOpenAuth
         </div>
 
         {/* Enrollment Banner */}
-        <div className="mt-12 text-center bg-[#091109]/90 border border-[#25F431]/40 rounded-2xl p-8 max-w-4xl mx-auto shadow-2xl backdrop-blur-md">
-          <h3 className="text-xl font-bold text-white font-serif mb-2">
+        <div className="mt-12 text-center bg-[#121A2D]/90 border border-emerald-500/30 rounded-3xl p-8 max-w-4xl mx-auto shadow-2xl backdrop-blur-md space-y-3">
+          <h3 className="text-xl font-bold text-white font-serif">
             Ready to Unlock the Full Institutional Video Series?
           </h3>
-          <p className="text-xs text-neutral-300 max-w-xl mx-auto mb-6">
-            Register your free account today to access the student portal. Complete manual bank transfer (42,000 Naira) verification to unlock access to the upcoming August 25th live masterclass cohort.
+          <p className="text-xs text-slate-300 max-w-xl mx-auto leading-relaxed">
+            Register your free account today to access the student portal. Complete manual bank transfer (45,000 Naira) verification to unlock access to the upcoming August 25th live masterclass cohort.
           </p>
-          <button
-            onClick={() => onOpenAuth('register')}
-            className="px-8 py-3.5 rounded-xl bg-gradient-to-r from-[#25F431] via-[#24EE31] to-[#23ED30] text-black font-extrabold text-sm hover:brightness-110 shadow-xl shadow-[#25F431]/20"
-          >
-            Register Student Portal Free
-          </button>
+          <div className="pt-2">
+            <button
+              onClick={() => onOpenAuth('register')}
+              className="px-8 py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 via-emerald-600 to-teal-600 text-white font-bold text-sm hover:brightness-110 shadow-xl shadow-emerald-950/50"
+            >
+              Register Student Portal Free
+            </button>
+          </div>
         </div>
 
       </div>

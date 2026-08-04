@@ -261,7 +261,7 @@ const COURSES = [
       {
         id: 'mod-4',
         title: 'Module 4: Funded Account Mastery & Trader Psychology',
-        description: 'Passing $50k - $300k Prop Firm Challenges and Achieving Consistency',
+        description: 'Passing $500 - $1,000 Prop Firm Challenges and Achieving Consistency',
         order: 4,
         lessons: [
           {
@@ -339,8 +339,8 @@ async function seedInitialData() {
     accountNumber: '8087423429',
     swiftCode: 'OPAYNG',
     currency: 'NGN (₦)',
-    feeAmount: 42000,
-    instructions: 'Please transfer 42,000 Naira (₦42,000) to the OPay account provided (Account Name: Isreal Emmanuel, Account Number: 8087423429). Include your full name or registered email as the transaction reference. Take a screenshot or download the official payment receipt and upload it below for fast verification.',
+    feeAmount: 45000,
+    instructions: 'Please transfer 45,000 Naira (₦45,000) to the OPay account provided (Account Name: Isreal Emmanuel, Account Number: 8087423429). Include your full name or registered email as the transaction reference. Take a screenshot or download the official payment receipt and upload it below for fast verification.',
     deadlineHours: 48,
   };
 
@@ -948,6 +948,88 @@ app.post('/api/admin/announcements', verifyToken, verifyAdmin, (req: Request, re
 
   saveDatabase();
   res.status(201).json({ announcement });
+});
+
+// Admin Course & Lesson Resource Management
+app.put('/api/admin/courses/lessons/:id', verifyToken, verifyAdmin, (req: Request, res: Response) => {
+  const lessonId = req.params.id;
+  const { title, videoUrl, description, duration, isFreePreview, pdfResources } = req.body;
+
+  let foundLesson: any = null;
+  for (const course of COURSES) {
+    for (const module of course.modules) {
+      const lesson = module.lessons.find((l: any) => l.id === lessonId);
+      if (lesson) {
+        foundLesson = lesson;
+        if (title !== undefined) lesson.title = title;
+        if (videoUrl !== undefined) lesson.videoUrl = videoUrl;
+        if (description !== undefined) lesson.description = description;
+        if (duration !== undefined) lesson.duration = duration;
+        if (isFreePreview !== undefined) lesson.isFreePreview = isFreePreview;
+        if (pdfResources !== undefined) lesson.pdfResources = pdfResources;
+        break;
+      }
+    }
+  }
+
+  if (!foundLesson) {
+    return res.status(404).json({ message: 'Lesson not found.' });
+  }
+
+  saveDatabase();
+  res.json({ success: true, lesson: foundLesson, message: 'Lesson updated successfully!' });
+});
+
+app.post('/api/admin/courses/lessons/:id/resource', verifyToken, verifyAdmin, (req: Request, res: Response) => {
+  const lessonId = req.params.id;
+  const { name, url, size } = req.body;
+
+  if (!name || !url) {
+    return res.status(400).json({ message: 'Resource name and URL/Data are required.' });
+  }
+
+  let foundLesson: any = null;
+  for (const course of COURSES) {
+    for (const module of course.modules) {
+      const lesson = module.lessons.find((l: any) => l.id === lessonId);
+      if (lesson) {
+        foundLesson = lesson;
+        if (!lesson.pdfResources) lesson.pdfResources = [];
+        lesson.pdfResources.push({ name, url, size: size || '1.0 MB' });
+        break;
+      }
+    }
+  }
+
+  if (!foundLesson) {
+    return res.status(404).json({ message: 'Lesson not found.' });
+  }
+
+  saveDatabase();
+  res.status(201).json({ success: true, lesson: foundLesson, message: 'Resource attached to lesson!' });
+});
+
+// Admin Student Password Management
+app.put('/api/admin/students/:id/password', verifyToken, verifyAdmin, async (req: Request, res: Response) => {
+  const studentId = req.params.id;
+  const { newPassword } = req.body;
+
+  if (!newPassword || newPassword.length < 6) {
+    return res.status(400).json({ message: 'Password must be at least 6 characters long.' });
+  }
+
+  const student = db.users.find((u: any) => u.id === studentId);
+  if (!student) {
+    return res.status(404).json({ message: 'Student not found.' });
+  }
+
+  const hashedPassword = await bcrypt.hash(newPassword, 10);
+  student.password = hashedPassword;
+  
+  pushNotification(student.id, 'Password Updated', 'Your student portal password was reset by an Administrator.', 'system');
+
+  saveDatabase();
+  res.json({ success: true, message: `Password for ${student.firstName} ${student.lastName} updated successfully!` });
 });
 
 app.put('/api/admin/bank-details', verifyToken, verifyAdmin, (req: Request, res: Response) => {
