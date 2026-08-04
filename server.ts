@@ -11,7 +11,22 @@ const PORT = 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'ghost_fx_academy_secret_jwt_key_2026_gold_luxury';
 
 // Enable CORS and JSON parsing (10mb for receipt uploads)
-app.use(cors());
+app.use((req: Request, res: Response, next: NextFunction) => {
+  res.header('Access-Control-Allow-Origin', '*');
+  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS');
+  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization');
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
+  }
+  next();
+});
+
+app.use(cors({
+  origin: '*',
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  allowedHeaders: ['Origin', 'X-Requested-With', 'Content-Type', 'Accept', 'Authorization'],
+}));
+
 app.use(express.json({ limit: '10mb' }));
 
 // In-Memory / File Persistent Database Store
