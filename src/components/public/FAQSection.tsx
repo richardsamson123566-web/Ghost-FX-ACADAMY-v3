@@ -11,23 +11,23 @@ export const FAQSection: React.FC = () => {
     },
     {
       question: 'How does the Manual Bank Payment work?',
-      answer: 'After creating your free student account, navigate to the Payment section on your dashboard. You will see our official Zenith Institutional Bank details (Bank Name, Account Name, Account Number, SWIFT Code). Once you make the bank transfer, upload your transfer receipt (PNG, JPG, or PDF) on the page. Our admin team will verify it and upgrade your account to full VIP status!',
+      answer: 'After creating your free student account, navigate to the Payment section on your dashboard. You will see our official OPay bank details (Account Name: Isreal Emmanuel, Account Number: 8087423429). Once you make the 42,000 Naira bank transfer, upload your transfer receipt on the page. Our admin team will verify it and upgrade your account to full VIP status!',
     },
     {
       question: 'How fast is my payment receipt approved?',
-      answer: 'Our admin verification team operates 24/7. Most payment receipts are verified and approved within 15 to 45 minutes of upload. Once approved, you will receive an instant dashboard notification and full VIP course access will be unlocked.',
+      answer: 'Our admin verification team operates around the clock. Most payment receipts are verified and approved within 15 to 45 minutes of upload. Once approved, you will receive an instant dashboard notification and full VIP live class access will be unlocked.',
     },
     {
       question: 'Can Ghost FX Academy help me pass prop firm challenges?',
-      answer: 'Yes! Module 4 is specifically dedicated to passing $50,000 to $300,000 prop firm challenges (such as FTMO, Funding Pips, and Surge Trader). You will learn drawdown algorithms and position sizing rules designed to pass Phase 1 and 2 safely.',
+      answer: 'Yes! Our curriculum is specifically dedicated to passing $50,000 to $300,000 prop firm challenges (such as FTMO, Funding Pips, and Surge Trader). You will learn drawdown algorithms and position sizing rules designed to pass Phase 1 and 2 safely.',
     },
     {
       question: 'What format are the lessons provided in?',
-      answer: 'Our VIP curriculum includes high-definition video masterclasses, downloadable PDF cheat sheets, position size calculators, assignment logs, and weekly live Zoom trading sessions with lead mentors.',
+      answer: 'Our VIP membership includes high-definition video masterclasses, downloadable PDF cheat sheets, position size calculators, assignment logs, and weekly live Zoom trading sessions with lead mentors starting August 25th.',
     },
     {
       question: 'Is this a one-time fee or a monthly subscription?',
-      answer: 'The Ghost FX VIP Masterclass ($299 USD) is a ONE-TIME lifetime membership fee. There are no recurring monthly charges or hidden subscription fees.',
+      answer: 'The Ghost FX VIP Live Class Cohort fee is 42,000 Naira. There are no recurring monthly charges or hidden subscription fees.',
     }
   ];
 

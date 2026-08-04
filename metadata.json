@@ -1,6 +1,6 @@
 {
-  "name": "Remix Ghost FX Academy",
-  "description": "Elite online trading academy platform with student portal, manual payment processing, admin verification, interactive courses, live classes, and responsive luxury theme.\npayment details is \nBank : opay\naccount name : Isreal Emmanuel\naccount number : 8087423429\nuse nigeria as the default country name that shows on the registration form.  make it active for community chat and friend request enabled. create a community center where both AI and students interract none stop. and set the registration for class fee for 45,000naira only. make it very professional, and a grey glamofin background . like the current one . make it very professional for me.",
+  "name": "Ghost FX Academy",
+  "description": "Ghost FX Academy - Elite Online Trading Academy Platform with student portal, manual payment processing, admin verification, interactive courses, and live classes.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
