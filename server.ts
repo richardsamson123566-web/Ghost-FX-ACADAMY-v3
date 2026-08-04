@@ -1,0 +1,986 @@
+import express, { Request, Response, NextFunction } from 'express';
+import path from 'path';
+import fs from 'fs';
+import cors from 'cors';
+import jwt from 'jsonwebtoken';
+import bcrypt from 'bcryptjs';
+import { createServer as createViteServer } from 'vite';
+
+const app = express();
+const PORT = 3000;
+const JWT_SECRET = process.env.JWT_SECRET || 'ghost_fx_academy_secret_jwt_key_2026_gold_luxury';
+
+// Enable CORS and JSON parsing (10mb for receipt uploads)
+app.use(cors());
+app.use(express.json({ limit: '10mb' }));
+
+// In-Memory / File Persistent Database Store
+const DATA_FILE = path.join(process.cwd(), 'ghostfx_data.json');
+
+interface DatabaseSchema {
+  users: any[];
+  receipts: any[];
+  announcements: any[];
+  notifications: any[];
+  supportTickets: any[];
+  bankDetails: any;
+  liveClasses: any[];
+  communityPosts: any[];
+  communityMessages: any[];
+}
+
+let db: DatabaseSchema = {
+  users: [],
+  receipts: [],
+  notifications: [],
+  supportTickets: [],
+  bankDetails: {
+    bankName: 'OPay',
+    accountName: 'Isreal Emmanuel',
+    accountNumber: '8087423429',
+    swiftCode: 'OPAYNG',
+    currency: 'NGN (₦)',
+    feeAmount: 42000,
+    instructions: 'Please transfer 42,000 Naira (₦42,000) to the OPay account provided (Account Name: Isreal Emmanuel, Account Number: 8087423429). Include your full name or registered email as the transaction reference. Take a screenshot or download the official payment receipt and upload it below for fast verification.',
+    deadlineHours: 48,
+  },
+  liveClasses: [
+    {
+      id: 'lc-1',
+      title: 'Official Ghost FX Live Masterclass Cohort',
+      topic: 'Live Smart Money Concept Executions & Risk Calculations',
+      instructor: 'Lead Trader - Ghost FX',
+      startTime: new Date('2026-08-25T09:00:00Z').toISOString(),
+      durationMinutes: 90,
+      zoomUrl: 'https://zoom.us/j/98765432101?pwd=GhostFXVip2026',
+      status: 'upcoming',
+    },
+    {
+      id: 'lc-2',
+      title: 'Weekly Institutional Market Breakdown (EUR/USD & XAU/USD)',
+      topic: 'Identifying Weekly Highs/Lows and Fair Value Gaps',
+      instructor: 'Ghost FX Senior Analysts',
+      startTime: new Date('2026-08-26T14:00:00Z').toISOString(),
+      durationMinutes: 60,
+      zoomUrl: 'https://zoom.us/j/98765432102?pwd=GhostFXVip2026',
+      status: 'upcoming',
+    }
+  ],
+  announcements: [
+    {
+      id: 'ann-1',
+      title: 'Classes Start From August 25th — Ghost FX Academy VIP Cohort',
+      content: 'Welcome traders! Official live classes for Ghost FX Academy start from August 25th. Complete your payment verification to unlock the full video curriculum, PDF resources, and live Zoom trading room access.',
+      category: 'VIP Alert',
+      createdAt: new Date().toISOString(),
+      author: 'Ghost FX Master Mentor',
+      isImportant: true,
+    },
+    {
+      id: 'ann-2',
+      title: 'New SMC Order Block & Liquidity Playbook PDF Uploaded',
+      content: 'Check your downloadable resources inside Module 2. We uploaded the updated 2026 High-Probability Trade Entry Checklist.',
+      category: 'Market Update',
+      createdAt: new Date(Date.now() - 3600000 * 5).toISOString(),
+      author: 'Ghost FX Curriculum Team',
+      isImportant: false,
+    }
+  ],
+  communityPosts: [
+    {
+      id: 'cp-1',
+      authorId: 'admin-1',
+      authorName: 'Ghost FX Founder',
+      content: 'XAU/USD Liquidity Sweep at 2,410 area captured flawlessly today. 1:4 Risk-to-Reward secured. Remember: liquidity leads, structure follows.',
+      likesCount: 24,
+      commentsCount: 8,
+      createdAt: new Date(Date.now() - 3600000 * 2).toISOString(),
+    }
+  ],
+  communityMessages: [],
+};
+
+// Course Data (Static Seeded Catalog)
+const COURSES = [
+  {
+    id: 'ghost-smc-mastery',
+    title: 'Ghost FX Institutional SMC & Order Flow Blueprint',
+    subtitle: 'The Ultimate A-Z Guide to Trading Like Market Makers and Central Banks',
+    description: 'Learn how financial institutions manipulate retail liquidity, identify high-probability order blocks, fair value gaps, and execute precision trades with minimal drawdown.',
+    category: 'Forex & Commodities',
+    level: 'Institutional Masterclass',
+    durationHours: 32,
+    modulesCount: 4,
+    lessonsCount: 12,
+    bannerUrl: 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=1200&q=80',
+    modules: [
+      {
+        id: 'mod-1',
+        title: 'Module 1: Foundations of Institutional Trading',
+        description: 'Dismantling Retail Myths and Understanding Market Structure Shift (MSS)',
+        order: 1,
+        lessons: [
+          {
+            id: 'les-101',
+            moduleId: 'mod-1',
+            title: 'Lesson 1.1: Why Retail Traders Fail & How Institutions Control Price',
+            duration: '18:45',
+            videoUrl: 'https://www.w3schools.com/html/mov_bbb.mp4',
+            description: 'In-depth overview of how liquidity pools, stop hunts, and institutional algorithms build daily ranges.',
+            isFreePreview: true,
+            order: 1,
+            pdfResources: [
+              { name: 'Institutional Market Structure Guide.pdf', url: '#', size: '2.4 MB' }
+            ]
+          },
+          {
+            id: 'les-102',
+            moduleId: 'mod-1',
+            title: 'Lesson 1.2: Mapping High-Timeframe Market Structure & Trend Shifts',
+            duration: '24:10',
+            videoUrl: 'https://www.w3schools.com/html/mov_bbb.mp4',
+            description: 'Mastering Break of Structure (BOS) vs Change of Character (CHOCH) across 4H, 1H, and 15m timeframes.',
+            isFreePreview: false,
+            order: 2,
+            pdfResources: [
+              { name: 'BOS vs CHOCH Cheat Sheet.pdf', url: '#', size: '1.8 MB' }
+            ]
+          },
+          {
+            id: 'les-103',
+            moduleId: 'mod-1',
+            title: 'Lesson 1.3: Premium vs Discount Pricing Arrays',
+            duration: '21:00',
+            videoUrl: 'https://www.w3schools.com/html/mov_bbb.mp4',
+            description: 'Using Fibonacci equilibrium levels to buy low in discount and sell high in premium zones.',
+            isFreePreview: false,
+            order: 3,
+          }
+        ]
+      },
+      {
+        id: 'mod-2',
+        title: 'Module 2: Liquidity Engineering & Order Blocks',
+        description: 'Pinpointing High-Probability Supply & Demand Zones and Imbalances',
+        order: 2,
+        lessons: [
+          {
+            id: 'les-201',
+            moduleId: 'mod-2',
+            title: 'Lesson 2.1: Identifying Valid Order Blocks & Breaker Blocks',
+            duration: '31:20',
+            videoUrl: 'https://www.w3schools.com/html/mov_bbb.mp4',
+            description: 'Learn the exact characteristics of institutional order blocks that hold price upon retest.',
+            isFreePreview: false,
+            order: 1,
+            pdfResources: [
+              { name: 'Order Block Validation Flowchart.pdf', url: '#', size: '3.1 MB' }
+            ]
+          },
+          {
+            id: 'les-202',
+            moduleId: 'mod-2',
+            title: 'Lesson 2.2: Fair Value Gaps (FVG) & Liquidity Void Inefficiencies',
+            duration: '26:45',
+            videoUrl: 'https://www.w3schools.com/html/mov_bbb.mp4',
+            description: 'How price returns to balance liquidity imbalances before aggressive continuation.',
+            isFreePreview: false,
+            order: 2,
+          },
+          {
+            id: 'les-203',
+            moduleId: 'mod-2',
+            title: 'Lesson 2.3: Asian Range Sweeps & Session Liquidity Timing (London/NY)',
+            duration: '29:15',
+            videoUrl: 'https://www.w3schools.com/html/mov_bbb.mp4',
+            description: 'Exploiting London Open Judas swings and New York session continuation setups.',
+            isFreePreview: false,
+            order: 3,
+            pdfResources: [
+              { name: 'Session Timing & Kill Zones Map.pdf', url: '#', size: '1.5 MB' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'mod-3',
+        title: 'Module 3: Precision Entry Models & Risk Architecture',
+        description: 'Executing Low-Risk, High-Reward Trades with Strict Risk Rules',
+        order: 3,
+        lessons: [
+          {
+            id: 'les-301',
+            moduleId: 'mod-3',
+            title: 'Lesson 3.1: The 1-Minute & 5-Minute Entry Model Blueprint',
+            duration: '35:50',
+            videoUrl: 'https://www.w3schools.com/html/mov_bbb.mp4',
+            description: 'Step-by-step entry protocol for sniping 1:5+ Risk-to-Reward ratios.',
+            isFreePreview: false,
+            order: 1,
+          },
+          {
+            id: 'les-302',
+            moduleId: 'mod-3',
+            title: 'Lesson 3.2: Position Sizing & Drawdown Control Algorithm',
+            duration: '22:30',
+            videoUrl: 'https://www.w3schools.com/html/mov_bbb.mp4',
+            description: 'Calculating lot sizes dynamically so you never risk more than 0.5% - 1% per trade.',
+            isFreePreview: false,
+            order: 2,
+            pdfResources: [
+              { name: 'Ghost FX Excel Position Size Calculator.xlsx', url: '#', size: '512 KB' }
+            ]
+          },
+          {
+            id: 'les-303',
+            moduleId: 'mod-3',
+            title: 'Lesson 3.3: Managing Partial Profits & Trailing Stops',
+            duration: '20:15',
+            videoUrl: 'https://www.w3schools.com/html/mov_bbb.mp4',
+            description: 'How to scale out at key liquidity pools and secure risk-free positions.',
+            isFreePreview: false,
+            order: 3,
+          }
+        ]
+      },
+      {
+        id: 'mod-4',
+        title: 'Module 4: Funded Account Mastery & Trader Psychology',
+        description: 'Passing $50k - $300k Prop Firm Challenges and Achieving Consistency',
+        order: 4,
+        lessons: [
+          {
+            id: 'les-401',
+            moduleId: 'mod-4',
+            title: 'Lesson 4.1: Prop Firm Rules (FTMO, MFF, Surge) & Challenge Strategy',
+            duration: '28:10',
+            videoUrl: 'https://www.w3schools.com/html/mov_bbb.mp4',
+            description: 'Tailored rules for clearing Phase 1 and Phase 2 without breaching daily drawdown limits.',
+            isFreePreview: false,
+            order: 1,
+            pdfResources: [
+              { name: 'Prop Firm Challenge Survival Checklist.pdf', url: '#', size: '2.1 MB' }
+            ]
+          },
+          {
+            id: 'les-402',
+            moduleId: 'mod-4',
+            title: 'Lesson 4.2: Mastering Trading Psychology & Emotional Discipline',
+            duration: '25:40',
+            videoUrl: 'https://www.w3schools.com/html/mov_bbb.mp4',
+            description: 'Eliminating FOMO, revenge trading, and over-leveraging through structured trading routines.',
+            isFreePreview: false,
+            order: 2,
+          },
+          {
+            id: 'les-403',
+            moduleId: 'mod-4',
+            title: 'Lesson 4.3: Building Your Personal Ghost FX Trading Plan & Capstone',
+            duration: '38:00',
+            videoUrl: 'https://www.w3schools.com/html/mov_bbb.mp4',
+            description: 'Finalizing your written trading rules and submitting your trading journal capstone.',
+            isFreePreview: false,
+            order: 3,
+            pdfResources: [
+              { name: 'Ghost FX Official Trading Plan Template.pdf', url: '#', size: '1.2 MB' }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+];
+
+// Load persistent DB from disk if exists
+function loadDatabase() {
+  try {
+    if (fs.existsSync(DATA_FILE)) {
+      const raw = fs.readFileSync(DATA_FILE, 'utf-8');
+      const loaded = JSON.parse(raw);
+      db = { ...db, ...loaded };
+      console.log('Successfully loaded Ghost FX database state.');
+    }
+  } catch (err) {
+    console.error('Error loading DB file, initializing fresh store:', err);
+  }
+  seedInitialData();
+}
+
+// Save persistent DB to disk
+function saveDatabase() {
+  try {
+    fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2), 'utf-8');
+  } catch (err) {
+    console.error('Error saving DB file:', err);
+  }
+}
+
+// Seed default admin user
+async function seedInitialData() {
+  const adminEmail = process.env.ADMIN_EMAIL || 'admin@ghostfxacademy.com';
+  const existingAdmin = db.users.find(u => u.email.toLowerCase() === adminEmail.toLowerCase());
+  if (!existingAdmin) {
+    const passwordHash = await bcrypt.hash('AdminGhostFX2026!', 10);
+    const adminUser = {
+      id: 'admin-1',
+      firstName: 'Ghost FX',
+      lastName: 'Master Admin',
+      email: adminEmail,
+      phone: '+1 (800) 555-GHOST',
+      country: 'United States',
+      passwordHash,
+      role: 'admin',
+      paymentStatus: 'approved',
+      isVip: true,
+      agreedToTerms: true,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      completedLessons: ['les-101', 'les-102'],
+      bookmarkedLessons: ['les-201'],
+      recentlyViewedLessons: ['les-101'],
+      settings: {
+        displayName: 'Ghost FX Master Admin',
+        phone: '+1 (800) 555-GHOST',
+        country: 'United States',
+        theme: 'dark',
+        emailNotifications: true,
+        liveClassAlerts: true,
+        marketUpdates: true,
+        profileVisibility: 'public',
+        whoCanMessageMe: 'everyone',
+        whoCanAddMe: 'everyone',
+        language: 'English (US)',
+      }
+    };
+    db.users.push(adminUser);
+    saveDatabase();
+    console.log(`Seeded Admin User: ${adminEmail}`);
+  }
+}
+
+loadDatabase();
+
+// Middleware: Verify JWT Token
+interface AuthRequest extends Request {
+  user?: any;
+}
+
+function verifyToken(req: AuthRequest, res: Response, next: NextFunction) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ message: 'Authentication required. No token provided.' });
+  }
+
+  const token = authHeader.split(' ')[1];
+  try {
+    const decoded: any = jwt.verify(token, JWT_SECRET);
+    const user = db.users.find(u => u.id === decoded.id);
+    if (!user) {
+      return res.status(401).json({ message: 'User account no longer exists.' });
+    }
+    req.user = user;
+    next();
+  } catch (err) {
+    return res.status(401).json({ message: 'Invalid or expired session token.' });
+  }
+}
+
+function verifyAdmin(req: AuthRequest, res: Response, next: NextFunction) {
+  if (!req.user || req.user.role !== 'admin') {
+    return res.status(403).json({ message: 'Access denied. Admin privileges required.' });
+  }
+  next();
+}
+
+function sanitizeUser(user: any) {
+  const { passwordHash, ...safe } = user;
+  return safe;
+}
+
+// Helper: Push notification
+function pushNotification(userId: string, title: string, message: string, type: 'payment' | 'announcement' | 'class' | 'assignment' | 'general' = 'general') {
+  const notif = {
+    id: `notif-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+    userId,
+    title,
+    message,
+    type,
+    read: false,
+    createdAt: new Date().toISOString(),
+  };
+  db.notifications.unshift(notif);
+  saveDatabase();
+  return notif;
+}
+
+// API ROUTES
+
+// 1. AUTHENTICATION API
+app.post('/api/auth/register', async (req: Request, res: Response) => {
+  try {
+    const { firstName, lastName, email, phone, country, password, confirmPassword, agreeToTerms } = req.body;
+
+    if (!firstName || !lastName || !email || !password) {
+      return res.status(400).json({ message: 'First Name, Last Name, Email, and Password are required.' });
+    }
+
+    if (password !== confirmPassword) {
+      return res.status(400).json({ message: 'Passwords do not match.' });
+    }
+
+    if (password.length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters long.' });
+    }
+
+    const existing = db.users.find(u => u.email.toLowerCase() === email.toLowerCase());
+    if (existing) {
+      return res.status(400).json({ message: 'An account with this email address already exists.' });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const newUser = {
+      id: `usr-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      email: email.trim().toLowerCase(),
+      phone: (phone || '').trim(),
+      country: (country || 'Nigeria').trim(),
+      passwordHash,
+      role: 'student',
+      paymentStatus: 'unpaid',
+      isVip: false,
+      agreedToTerms: !!agreeToTerms,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      completedLessons: [],
+      bookmarkedLessons: [],
+      recentlyViewedLessons: [],
+      settings: {
+        displayName: `${firstName.trim()} ${lastName.trim()}`,
+        phone: (phone || '').trim(),
+        country: (country || 'Nigeria').trim(),
+        theme: 'dark',
+        emailNotifications: true,
+        liveClassAlerts: true,
+        marketUpdates: true,
+        profileVisibility: 'public',
+        whoCanMessageMe: 'everyone',
+        whoCanAddMe: 'everyone',
+        language: 'English (US)',
+      }
+    };
+
+    db.users.push(newUser);
+
+    // Initial Welcome Notification
+    pushNotification(
+      newUser.id,
+      'Welcome to Ghost FX Academy!',
+      'Your free student portal is active. To unlock the full VIP Masterclass curriculum and live trading room, proceed to the Payment section to complete your bank transfer.',
+      'general'
+    );
+
+    saveDatabase();
+
+    const token = jwt.sign({ id: newUser.id, role: newUser.role }, JWT_SECRET, { expiresIn: '7d' });
+
+    res.status(201).json({
+      token,
+      user: sanitizeUser(newUser),
+    });
+  } catch (err: any) {
+    console.error('Registration error:', err);
+    res.status(500).json({ message: 'Registration server error: ' + err.message });
+  }
+});
+
+app.post('/api/auth/login', async (req: Request, res: Response) => {
+  try {
+    const { email, password } = req.body;
+    if (!email || !password) {
+      return res.status(400).json({ message: 'Please provide email and password.' });
+    }
+
+    const user = db.users.find(u => u.email.toLowerCase() === email.toLowerCase().trim());
+    if (!user) {
+      return res.status(401).json({ message: 'Invalid credentials. User not found.' });
+    }
+
+    const isMatch = await bcrypt.compare(password, user.passwordHash);
+    if (!isMatch) {
+      return res.status(401).json({ message: 'Invalid credentials. Incorrect password.' });
+    }
+
+    const token = jwt.sign({ id: user.id, role: user.role }, JWT_SECRET, { expiresIn: '7d' });
+
+    res.json({
+      token,
+      user: sanitizeUser(user),
+    });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Login error: ' + err.message });
+  }
+});
+
+app.get('/api/auth/me', verifyToken, (req: AuthRequest, res: Response) => {
+  res.json({ user: sanitizeUser(req.user) });
+});
+
+app.put('/api/auth/settings', verifyToken, (req: AuthRequest, res: Response) => {
+  try {
+    const { displayName, phone, country, theme, emailNotifications, liveClassAlerts, marketUpdates, profileVisibility, whoCanMessageMe, whoCanAddMe, language } = req.body;
+    const user = req.user;
+
+    user.settings = {
+      ...user.settings,
+      displayName: displayName ?? user.settings?.displayName,
+      phone: phone ?? user.settings?.phone,
+      country: country ?? user.settings?.country,
+      theme: theme ?? user.settings?.theme,
+      emailNotifications: emailNotifications ?? user.settings?.emailNotifications,
+      liveClassAlerts: liveClassAlerts ?? user.settings?.liveClassAlerts,
+      marketUpdates: marketUpdates ?? user.settings?.marketUpdates,
+      profileVisibility: profileVisibility ?? user.settings?.profileVisibility,
+      whoCanMessageMe: whoCanMessageMe ?? user.settings?.whoCanMessageMe,
+      whoCanAddMe: whoCanAddMe ?? user.settings?.whoCanAddMe,
+      language: language ?? user.settings?.language,
+    };
+
+    if (phone) user.phone = phone;
+    if (country) user.country = country;
+    user.updatedAt = new Date().toISOString();
+
+    saveDatabase();
+    res.json({ user: sanitizeUser(user) });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Settings update failed: ' + err.message });
+  }
+});
+
+app.put('/api/auth/password', verifyToken, async (req: AuthRequest, res: Response) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    const user = req.user;
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ message: 'Both current and new passwords are required.' });
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!isMatch) {
+      return res.status(400).json({ message: 'Current password is incorrect.' });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({ message: 'New password must be at least 6 characters.' });
+    }
+
+    user.passwordHash = await bcrypt.hash(newPassword, 10);
+    user.updatedAt = new Date().toISOString();
+    saveDatabase();
+
+    res.json({ message: 'Password updated successfully.' });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Password update error: ' + err.message });
+  }
+});
+
+app.post('/api/auth/forgot-password', (req: Request, res: Response) => {
+  const { email } = req.body;
+  if (!email) return res.status(400).json({ message: 'Email required.' });
+  // For demo, return success instruction
+  res.json({ message: 'Password reset instructions have been dispatched to your email if registered.' });
+});
+
+app.get('/api/auth/export-data', verifyToken, (req: AuthRequest, res: Response) => {
+  const user = sanitizeUser(req.user);
+  const myReceipts = db.receipts.filter(r => r.userId === user.id);
+  const myNotifs = db.notifications.filter(n => n.userId === user.id);
+
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Content-Disposition', `attachment; filename="ghostfx_user_data_${user.id}.json"`);
+  res.send(JSON.stringify({ user, receipts: myReceipts, notifications: myNotifs }, null, 2));
+});
+
+// 2. PAYMENT & RECEIPT API
+app.get('/api/payment/bank-details', (req: Request, res: Response) => {
+  res.json(db.bankDetails);
+});
+
+app.post('/api/payment/upload-receipt', verifyToken, (req: AuthRequest, res: Response) => {
+  try {
+    const { fileName, fileType, fileSize, fileDataUrl, amount } = req.body;
+    const user = req.user;
+
+    if (!fileDataUrl || !fileName) {
+      return res.status(400).json({ message: 'Please select a valid receipt image or document file.' });
+    }
+
+    // Size check (Max ~8MB)
+    if (fileSize && fileSize > 8 * 1024 * 1024) {
+      return res.status(400).json({ message: 'File size exceeds maximum allowed size of 8MB.' });
+    }
+
+    const receipt = {
+      id: `rcpt-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+      userId: user.id,
+      userEmail: user.email,
+      userName: `${user.firstName} ${user.lastName}`,
+      fileName,
+      fileType: fileType || 'image/jpeg',
+      fileSize: fileSize || 0,
+      fileDataUrl,
+      amount: amount || db.bankDetails.feeAmount,
+      currency: db.bankDetails.currency,
+      status: 'pending_approval',
+      submittedAt: new Date().toISOString(),
+    };
+
+    db.receipts.unshift(receipt);
+
+    // Update student payment status
+    user.paymentStatus = 'pending_approval';
+    user.updatedAt = new Date().toISOString();
+
+    // Student notification
+    pushNotification(
+      user.id,
+      'Receipt Submitted for Verification',
+      'Your payment receipt has been received and is currently under review by our Admin Team. You will receive an instant notification once approved.',
+      'payment'
+    );
+
+    // Admin notification
+    const adminUsers = db.users.filter(u => u.role === 'admin');
+    adminUsers.forEach(a => {
+      pushNotification(
+        a.id,
+        'New Payment Receipt Submitted',
+        `${user.firstName} ${user.lastName} (${user.email}) uploaded a payment receipt for verification.`,
+        'payment'
+      );
+    });
+
+    saveDatabase();
+
+    res.status(201).json({
+      receipt,
+      user: sanitizeUser(user),
+    });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Receipt upload error: ' + err.message });
+  }
+});
+
+app.get('/api/payment/status', verifyToken, (req: AuthRequest, res: Response) => {
+  const user = req.user;
+  const userReceipt = db.receipts.find(r => r.userId === user.id);
+  res.json({
+    paymentStatus: user.paymentStatus,
+    isVip: user.isVip,
+    receipt: userReceipt || null,
+  });
+});
+
+// 3. COURSES & LESSONS API
+app.get('/api/courses', verifyToken, (req: AuthRequest, res: Response) => {
+  const isVip = req.user.isVip || req.user.role === 'admin';
+
+  // Return courses with protected video URLs if not VIP
+  const sanitizedCourses = COURSES.map(c => ({
+    ...c,
+    modules: c.modules.map(m => ({
+      ...m,
+      lessons: m.lessons.map(l => ({
+        ...l,
+        videoUrl: (isVip || l.isFreePreview) ? l.videoUrl : '',
+        locked: !isVip && !l.isFreePreview,
+      }))
+    }))
+  }));
+
+  res.json({ courses: sanitizedCourses });
+});
+
+app.post('/api/courses/lessons/:id/complete', verifyToken, (req: AuthRequest, res: Response) => {
+  const lessonId = req.params.id;
+  const user = req.user;
+
+  if (!user.completedLessons) user.completedLessons = [];
+  if (!user.completedLessons.includes(lessonId)) {
+    user.completedLessons.push(lessonId);
+    saveDatabase();
+  }
+
+  res.json({
+    completedLessons: user.completedLessons,
+    user: sanitizeUser(user),
+  });
+});
+
+app.post('/api/courses/lessons/:id/bookmark', verifyToken, (req: AuthRequest, res: Response) => {
+  const lessonId = req.params.id;
+  const user = req.user;
+
+  if (!user.bookmarkedLessons) user.bookmarkedLessons = [];
+  const idx = user.bookmarkedLessons.indexOf(lessonId);
+  if (idx > -1) {
+    user.bookmarkedLessons.splice(idx, 1);
+  } else {
+    user.bookmarkedLessons.push(lessonId);
+  }
+  saveDatabase();
+
+  res.json({ bookmarkedLessons: user.bookmarkedLessons });
+});
+
+app.post('/api/courses/lessons/:id/view', verifyToken, (req: AuthRequest, res: Response) => {
+  const lessonId = req.params.id;
+  const user = req.user;
+
+  if (!user.recentlyViewedLessons) user.recentlyViewedLessons = [];
+  user.recentlyViewedLessons = [lessonId, ...user.recentlyViewedLessons.filter((id: string) => id !== lessonId)].slice(0, 5);
+  saveDatabase();
+
+  res.json({ recentlyViewedLessons: user.recentlyViewedLessons });
+});
+
+// 4. LIVE CLASSES & ANNOUNCEMENTS & NOTIFICATIONS & SUPPORT
+app.get('/api/classes', verifyToken, (req: AuthRequest, res: Response) => {
+  res.json({ classes: db.liveClasses });
+});
+
+app.get('/api/announcements', verifyToken, (req: AuthRequest, res: Response) => {
+  res.json({ announcements: db.announcements });
+});
+
+app.get('/api/notifications', verifyToken, (req: AuthRequest, res: Response) => {
+  const myNotifs = db.notifications.filter(n => n.userId === req.user.id);
+  res.json({ notifications: myNotifs });
+});
+
+app.put('/api/notifications/:id/read', verifyToken, (req: AuthRequest, res: Response) => {
+  const notif = db.notifications.find(n => n.id === req.params.id && n.userId === req.user.id);
+  if (notif) {
+    notif.read = true;
+    saveDatabase();
+  }
+  res.json({ success: true });
+});
+
+app.post('/api/support', verifyToken, (req: AuthRequest, res: Response) => {
+  const { subject, message } = req.body;
+  if (!subject || !message) return res.status(400).json({ message: 'Subject and message are required.' });
+
+  const ticket = {
+    id: `ticket-${Date.now()}`,
+    userId: req.user.id,
+    userName: `${req.user.firstName} ${req.user.lastName}`,
+    userEmail: req.user.email,
+    subject,
+    message,
+    status: 'open',
+    createdAt: new Date().toISOString(),
+  };
+
+  db.supportTickets.unshift(ticket);
+  saveDatabase();
+
+  res.status(201).json({ message: 'Support ticket created successfully. A mentor will reply shortly.', ticket });
+});
+
+// 5. ADMIN API
+app.get('/api/admin/stats', verifyToken, verifyAdmin, (req: Request, res: Response) => {
+  const totalStudents = db.users.filter(u => u.role === 'student').length;
+  const pendingReceipts = db.receipts.filter(r => r.status === 'pending_approval').length;
+  const approvedReceipts = db.receipts.filter(r => r.status === 'approved').length;
+  const totalRevenue = approvedReceipts * db.bankDetails.feeAmount;
+  const vipCount = db.users.filter(u => u.isVip && u.role === 'student').length;
+
+  res.json({
+    totalStudents,
+    pendingReceipts,
+    approvedReceipts,
+    totalRevenue,
+    vipCount,
+  });
+});
+
+app.get('/api/admin/students', verifyToken, verifyAdmin, (req: Request, res: Response) => {
+  const query = (req.query.q as string || '').toLowerCase();
+  const students = db.users
+    .filter(u => u.role === 'student')
+    .filter(u =>
+      !query ||
+      u.firstName.toLowerCase().includes(query) ||
+      u.lastName.toLowerCase().includes(query) ||
+      u.email.toLowerCase().includes(query) ||
+      u.country.toLowerCase().includes(query)
+    )
+    .map(sanitizeUser);
+
+  res.json({ students });
+});
+
+app.get('/api/admin/receipts', verifyToken, verifyAdmin, (req: Request, res: Response) => {
+  res.json({ receipts: db.receipts });
+});
+
+app.post('/api/admin/receipts/:id/approve', verifyToken, verifyAdmin, (req: Request, res: Response) => {
+  const receiptId = req.params.id;
+  const receipt = db.receipts.find(r => r.id === receiptId);
+  if (!receipt) {
+    return res.status(404).json({ message: 'Payment receipt record not found.' });
+  }
+
+  receipt.status = 'approved';
+  receipt.reviewedAt = new Date().toISOString();
+
+  // Upgrade student user
+  const student = db.users.find(u => u.id === receipt.userId);
+  if (student) {
+    student.paymentStatus = 'approved';
+    student.isVip = true;
+    student.updatedAt = new Date().toISOString();
+
+    pushNotification(
+      student.id,
+      '🎉 Payment Approved - VIP Access Unlocked!',
+      'Congratulations! Your payment has been verified by the Ghost FX Team. You now have lifetime access to the full VIP Masterclass curriculum, video lessons, and live Zoom trading room.',
+      'payment'
+    );
+  }
+
+  saveDatabase();
+  res.json({ success: true, message: 'Payment receipt approved. Student upgraded to VIP!' });
+});
+
+app.post('/api/admin/receipts/:id/reject', verifyToken, verifyAdmin, (req: Request, res: Response) => {
+  const receiptId = req.params.id;
+  const { reason } = req.body;
+  const receipt = db.receipts.find(r => r.id === receiptId);
+  if (!receipt) {
+    return res.status(404).json({ message: 'Payment receipt record not found.' });
+  }
+
+  receipt.status = 'rejected';
+  receipt.rejectionReason = reason || 'Payment could not be verified against institutional bank statement.';
+  receipt.reviewedAt = new Date().toISOString();
+
+  const student = db.users.find(u => u.id === receipt.userId);
+  if (student) {
+    student.paymentStatus = 'rejected';
+    student.updatedAt = new Date().toISOString();
+
+    pushNotification(
+      student.id,
+      'Payment Receipt Status: Action Needed',
+      `Your payment receipt was reviewed and rejected. Reason: "${receipt.rejectionReason}". Please re-check your transfer reference and re-upload a clear receipt.`,
+      'payment'
+    );
+  }
+
+  saveDatabase();
+  res.json({ success: true, message: 'Receipt status set to rejected and student notified.' });
+});
+
+app.patch('/api/admin/students/:id', verifyToken, verifyAdmin, (req: Request, res: Response) => {
+  const student = db.users.find(u => u.id === req.params.id);
+  if (!student) return res.status(404).json({ message: 'Student not found.' });
+
+  const { isVip, paymentStatus, role } = req.body;
+  if (typeof isVip === 'boolean') student.isVip = isVip;
+  if (paymentStatus) student.paymentStatus = paymentStatus;
+  if (role) student.role = role;
+  student.updatedAt = new Date().toISOString();
+
+  saveDatabase();
+  res.json({ user: sanitizeUser(student) });
+});
+
+app.post('/api/admin/announcements', verifyToken, verifyAdmin, (req: Request, res: Response) => {
+  const { title, content, category, isImportant } = req.body;
+  if (!title || !content) return res.status(400).json({ message: 'Title and content required.' });
+
+  const announcement = {
+    id: `ann-${Date.now()}`,
+    title,
+    content,
+    category: category || 'VIP Alert',
+    createdAt: new Date().toISOString(),
+    author: 'Ghost FX Master Mentor',
+    isImportant: !!isImportant,
+  };
+
+  db.announcements.unshift(announcement);
+
+  // Notify all students
+  db.users.filter(u => u.role === 'student').forEach(s => {
+    pushNotification(s.id, `New Announcement: ${title}`, content.substring(0, 100) + '...', 'announcement');
+  });
+
+  saveDatabase();
+  res.status(201).json({ announcement });
+});
+
+app.put('/api/admin/bank-details', verifyToken, verifyAdmin, (req: Request, res: Response) => {
+  db.bankDetails = { ...db.bankDetails, ...req.body };
+  saveDatabase();
+  res.json({ message: 'Bank details updated successfully.', bankDetails: db.bankDetails });
+});
+
+// 6. FUTURE COMMUNITY MODULE REST ENDPOINTS
+app.get('/api/community/posts', verifyToken, (req: AuthRequest, res: Response) => {
+  res.json({ posts: db.communityPosts });
+});
+
+app.post('/api/community/posts', verifyToken, (req: AuthRequest, res: Response) => {
+  const { content } = req.body;
+  if (!content) return res.status(400).json({ message: 'Content required.' });
+
+  const newPost = {
+    id: `cp-${Date.now()}`,
+    authorId: req.user.id,
+    authorName: `${req.user.firstName} ${req.user.lastName}`,
+    content,
+    likesCount: 0,
+    commentsCount: 0,
+    createdAt: new Date().toISOString(),
+  };
+
+  db.communityPosts.unshift(newPost);
+  saveDatabase();
+  res.status(201).json({ post: newPost });
+});
+
+app.post('/api/community/posts/:id/like', verifyToken, (req: AuthRequest, res: Response) => {
+  const post = db.communityPosts.find(p => p.id === req.params.id);
+  if (post) {
+    post.likesCount += 1;
+    saveDatabase();
+  }
+  res.json({ success: true, likesCount: post ? post.likesCount : 0 });
+});
+
+// START SERVER & VITE INTEGRATION
+async function startServer() {
+  if (process.env.NODE_ENV !== 'production') {
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.join(process.cwd(), 'dist');
+    app.use(express.static(distPath));
+    app.get('*all', (req: Request, res: Response) => {
+      res.sendFile(path.join(distPath, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Ghost FX Academy Server running on http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer();
