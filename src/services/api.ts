@@ -11,20 +11,7 @@ function getApiBaseUrl(): string {
     return custom.endsWith('/api') ? custom : `${custom}/api`;
   }
 
-  // If running on static hosting providers like Netlify, Vercel, GitHub Pages, etc.
-  if (typeof window !== 'undefined') {
-    const hostname = window.location.hostname;
-    if (
-      hostname.includes('netlify.app') ||
-      hostname.includes('vercel.app') ||
-      hostname.includes('github.io') ||
-      hostname.includes('surge.sh')
-    ) {
-      return `${BACKEND_URL}/api`;
-    }
-  }
-
-  // Default relative path for full-stack deployment
+  // Always default to relative /api route so local dev, full-stack, and Netlify rewrites work same-origin
   return '/api';
 }
 

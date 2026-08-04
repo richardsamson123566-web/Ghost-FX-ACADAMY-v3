@@ -1,0 +1,6 @@
+# Netlify Rewrite Rules
+# Proxy all /api requests to the live backend server (prevents CORS issues)
+/api/*  https://ais-pre-ajpqzzg2dmtanpaayqtvic-317809820972.europe-west1.run.app/api/:splat  200!
+
+# SPA Routing: Redirect all other requests to index.html for client-side routing
+/*  /index.html  200
