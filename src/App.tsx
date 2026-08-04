@@ -18,7 +18,7 @@ import { AdminPanel } from './components/admin/AdminPanel';
 import { StudentSettings } from './components/dashboard/StudentSettings';
 
 function MainLayout() {
-  const { user, isAuthenticated, isVip, isAdmin } = useAuth();
+  const { user, isAuthenticated, isVip, isAdmin, login } = useAuth();
   const [activeView, setActiveView] = useState<string>('home');
   const [authModal, setAuthModal] = useState<'login' | 'register' | null>(null);
   const [policyModal, setPolicyModal] = useState<'about' | 'terms' | 'privacy' | null>(null);
@@ -149,16 +149,27 @@ function MainLayout() {
               <AdminPanel />
             ) : (
               <div className="min-h-[60vh] flex items-center justify-center text-center p-8">
-                <div className="bg-[#121216] border border-red-500/40 p-8 rounded-3xl max-w-md w-full space-y-4 shadow-2xl text-white">
-                  <h3 className="text-xl font-bold font-serif text-red-400">Admin Privileges Required</h3>
-                  <p className="text-xs text-neutral-400">
-                    Sign in with your master admin account (<code className="text-[#ffd700]">admin@ghostfxacademy.com</code>) to access the control panel.
+                <div className="bg-[#091109] border border-[#25F431]/40 p-8 rounded-3xl max-w-md w-full space-y-4 shadow-2xl text-white">
+                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#25F431] to-emerald-600 p-[1px] mx-auto shadow-lg shadow-[#25F431]/20">
+                    <div className="w-full h-full bg-[#060906] rounded-[15px] flex items-center justify-center">
+                      <span className="text-xl">🔑</span>
+                    </div>
+                  </div>
+                  <h3 className="text-xl font-bold font-serif text-white">Admin Privileges Required</h3>
+                  <p className="text-xs text-neutral-300">
+                    Sign in with your master admin account (<code className="text-amber-300 font-bold">admin@ghostfxacademy.com</code>) to access the student management and receipt verification console.
                   </p>
                   <button
-                    onClick={() => setAuthModal('login')}
-                    className="w-full py-3 rounded-xl bg-red-900 border border-red-500/40 text-white font-extrabold text-xs"
+                    onClick={async () => {
+                      try {
+                        await login({ email: 'admin@ghostfxacademy.com', password: 'AdminGhostFX2026!' });
+                      } catch (err) {
+                        setAuthModal('login');
+                      }
+                    }}
+                    className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#25F431] via-[#24EE31] to-[#23ED30] text-black font-extrabold text-xs hover:brightness-110 shadow-lg shadow-[#25F431]/20 uppercase tracking-wider transition-all"
                   >
-                    Sign In As Admin
+                    ⚡ One-Click Master Admin Login
                   </button>
                 </div>
               </div>

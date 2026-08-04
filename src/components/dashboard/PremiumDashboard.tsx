@@ -6,6 +6,7 @@ import { StudentSettings } from './StudentSettings';
 import { CertificateView } from './CertificateView';
 import { api } from '../../services/api';
 import { LiveClass, Announcement, CommunityPost } from '../../types';
+import ghostFxLogo from '../../assets/images/ghostfx_logo_1785809242356.jpg';
 
 export const PremiumDashboard: React.FC = () => {
   const { user, logout } = useAuth();
@@ -111,16 +112,27 @@ export const PremiumDashboard: React.FC = () => {
         </div>
 
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 relative z-10">
-          <div>
-            <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-[#060906] border border-[#25F431] text-[11px] font-mono font-bold text-[#25F431] uppercase mb-2 shadow-sm shadow-[#25F431]/20">
-              <Award className="w-4 h-4 text-[#25F431]" /> VIP UNLOCKED MEMBER — <strong className="font-extrabold">Ghost FX Academy</strong>
+          <div className="flex items-center gap-4">
+            <div className="relative shrink-0">
+              <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-amber-400 to-emerald-500 blur-md opacity-70"></div>
+              <img
+                src={ghostFxLogo}
+                alt="Ghost FX Academy Logo"
+                className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-amber-400/80 shadow-xl filter contrast-125 saturate-110"
+                referrerPolicy="no-referrer"
+              />
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold font-serif text-white">
-              Welcome, {user?.firstName}!
-            </h1>
-            <p className="text-xs text-neutral-300 mt-1">
-              Your VIP Masterclass status is active. Live masterclasses start from <strong>August 25th</strong>. Access all video modules, downloadable PDFs, live trading room sessions, and certificates.
-            </p>
+            <div>
+              <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-[#060906] border border-[#25F431] text-[11px] font-mono font-bold text-[#25F431] uppercase mb-2 shadow-sm shadow-[#25F431]/20">
+                <Award className="w-4 h-4 text-[#25F431]" /> VIP UNLOCKED MEMBER — <strong className="font-extrabold text-amber-300">Ghost FX Academy</strong>
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-extrabold font-serif text-white">
+                Welcome, <span className="bg-gradient-to-r from-amber-300 via-yellow-200 to-emerald-400 bg-clip-text text-transparent font-extrabold drop-shadow-[0_2px_10px_rgba(245,158,11,0.4)]">{user?.firstName}!</span>
+              </h1>
+              <p className="text-xs text-neutral-300 mt-1 max-w-xl">
+                Your VIP Masterclass status is active. Live masterclasses start from <strong>August 25th</strong>. Access all video modules, downloadable PDFs, live trading room sessions, and certificates.
+              </p>
+            </div>
           </div>
 
           <div className="flex items-center gap-3">

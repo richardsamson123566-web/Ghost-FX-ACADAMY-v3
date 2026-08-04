@@ -4,6 +4,7 @@ import { Shield, Lock, Clock, FileText, Download, Bell, AlertCircle, CheckCircle
 import { CountdownTimer } from '../common/CountdownTimer';
 import { api } from '../../services/api';
 import { Announcement, LiveClass } from '../../types';
+import ghostFxLogo from '../../assets/images/ghostfx_logo_1785809242356.jpg';
 
 interface LimitedDashboardProps {
   onGoToPayment: () => void;
@@ -78,16 +79,27 @@ export const LimitedDashboard: React.FC<LimitedDashboardProps> = ({ onGoToPaymen
         </div>
 
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 relative z-10">
-          <div>
-            <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-[#060906] border border-[#25F431]/40 text-[11px] font-mono font-semibold text-[#25F431] uppercase mb-2">
-              <Shield className="w-3.5 h-3.5 text-[#25F431]" /> FREE STUDENT PORTAL — <strong className="font-extrabold">Ghost FX Academy</strong>
+          <div className="flex items-center gap-4">
+            <div className="relative shrink-0">
+              <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-amber-400 to-emerald-500 blur-md opacity-60"></div>
+              <img
+                src={ghostFxLogo}
+                alt="Ghost FX Academy Logo"
+                className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-amber-400/80 shadow-xl filter contrast-125 saturate-110"
+                referrerPolicy="no-referrer"
+              />
             </div>
-            <h1 className="text-2xl sm:text-4xl font-extrabold font-serif text-white">
-              Welcome, {user?.firstName}! 👋
-            </h1>
-            <p className="text-xs sm:text-sm text-neutral-300 mt-1 max-w-xl">
-              Your free student account is active. Official live masterclasses start from <strong>August 25th</strong>.
-            </p>
+            <div>
+              <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-[#060906] border border-[#25F431]/40 text-[11px] font-mono font-semibold text-[#25F431] uppercase mb-2">
+                <Shield className="w-3.5 h-3.5 text-[#25F431]" /> FREE STUDENT PORTAL — <strong className="font-extrabold text-amber-300">Ghost FX Academy</strong>
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-extrabold font-serif text-white">
+                Welcome, <span className="bg-gradient-to-r from-amber-300 via-yellow-200 to-emerald-400 bg-clip-text text-transparent font-extrabold drop-shadow-[0_2px_10px_rgba(245,158,11,0.4)]">{user?.firstName}! 👋</span>
+              </h1>
+              <p className="text-xs sm:text-sm text-neutral-300 mt-1 max-w-xl">
+                Your free student account is active. Official live masterclasses start from <strong>August 25th</strong>.
+              </p>
+            </div>
           </div>
 
           {/* Payment Status Action Pill */}

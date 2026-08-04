@@ -27,90 +27,215 @@ function getAuthHeaders(): HeadersInit {
 const LOCAL_DB_KEY = 'ghostfx_local_db_v1';
 
 function getLocalDB() {
+  let db: any = null;
   const stored = localStorage.getItem(LOCAL_DB_KEY);
   if (stored) {
     try {
-      return JSON.parse(stored);
+      db = JSON.parse(stored);
     } catch (e) {
       console.error('Failed to parse local DB', e);
     }
   }
 
-  const defaultDB = {
-    users: [
-      {
-        id: 'admin-001',
-        firstName: 'Ghost FX',
-        lastName: 'Master Admin',
-        email: 'admin@ghostfxacademy.com',
+  const sampleUsers = [
+    {
+      id: 'admin-001',
+      firstName: 'Ghost FX',
+      lastName: 'Master Admin',
+      email: 'admin@ghostfxacademy.com',
+      phone: '+1 (800) 555-GHOST',
+      country: 'Nigeria',
+      role: 'admin',
+      paymentStatus: 'approved',
+      isVip: true,
+      completedLessons: [],
+      bookmarkedLessons: [],
+      recentlyViewedLessons: [],
+      settings: {
+        displayName: 'Ghost FX Master Admin',
         phone: '+1 (800) 555-GHOST',
         country: 'Nigeria',
-        role: 'admin',
-        paymentStatus: 'approved',
-        isVip: true,
-        completedLessons: [],
-        bookmarkedLessons: [],
-        recentlyViewedLessons: [],
-        settings: {
-          displayName: 'Ghost FX Master Admin',
-          phone: '+1 (800) 555-GHOST',
-          country: 'Nigeria',
-          theme: 'dark',
-          emailNotifications: true,
-          liveClassAlerts: true,
-          communityAlerts: true,
-          twoFactorAuth: false,
-          bio: 'Official Master Administrator for Ghost FX Academy.',
-        },
+        theme: 'dark',
+        emailNotifications: true,
+        liveClassAlerts: true,
+        communityAlerts: true,
+        twoFactorAuth: false,
+        bio: 'Official Master Administrator for Ghost FX Academy.',
       },
-    ],
-    receipts: [],
-    notifications: [
-      {
-        id: 'notif-1',
-        title: 'Welcome to Ghost FX Academy',
-        message: 'Complete your registration and gain instant access to our trading portal.',
-        date: new Date().toISOString(),
-        read: false,
-      },
-    ],
-    supportTickets: [],
-    bankDetails: {
-      bankName: 'OPay',
-      accountName: 'Isreal Emmanuel',
-      accountNumber: '8087423429',
-      swiftCode: 'OPAYNG',
-      currency: 'NGN (₦)',
-      feeAmount: 42000,
-      instructions:
-        'Please transfer 42,000 Naira (₦42,000) to the OPay account provided (Account Name: Isreal Emmanuel, Account Number: 8087423429). Include your full name or registered email as the transaction reference. Take a screenshot or download the official payment receipt and upload it below for fast verification.',
-      deadlineHours: 48,
     },
-    announcements: [
-      {
-        id: 'ann-1',
-        title: 'Welcome to Ghost FX Academy!',
-        content: 'We are thrilled to welcome all new students. Access your courses and live trading alerts.',
-        category: 'General',
-        isImportant: true,
-        createdAt: new Date().toISOString(),
-      },
-    ],
-    liveClasses: [
-      {
-        id: 'lc-1',
-        title: 'New London Session Breakdown',
-        instructor: 'Ghost Trader',
-        time: '10:00 AM UTC',
-        status: 'Live Now',
-        meetingUrl: 'https://zoom.us',
-        isVipOnly: true,
-      },
-    ],
-  };
+    {
+      id: 'std-101',
+      firstName: 'Emmanuel',
+      lastName: 'Okon',
+      email: 'emmanuel.okon@gmail.com',
+      phone: '+2348031234567',
+      country: 'Nigeria',
+      role: 'student',
+      paymentStatus: 'pending_approval',
+      isVip: false,
+      completedLessons: ['les-101'],
+      bookmarkedLessons: [],
+      recentlyViewedLessons: ['les-101'],
+    },
+    {
+      id: 'std-102',
+      firstName: 'Blessing',
+      lastName: 'Adebayo',
+      email: 'blessing.adebayo@yahoo.com',
+      phone: '+2348149876543',
+      country: 'Nigeria',
+      role: 'student',
+      paymentStatus: 'pending_approval',
+      isVip: false,
+      completedLessons: ['les-101'],
+      bookmarkedLessons: ['les-102'],
+      recentlyViewedLessons: ['les-101'],
+    },
+    {
+      id: 'std-103',
+      firstName: 'David',
+      lastName: 'Nwachukwu',
+      email: 'david.nwa@gmail.com',
+      phone: '+2347065551234',
+      country: 'Nigeria',
+      role: 'student',
+      paymentStatus: 'approved',
+      isVip: true,
+      completedLessons: ['les-101', 'les-102', 'les-201'],
+      bookmarkedLessons: ['les-202'],
+      recentlyViewedLessons: ['les-201'],
+    }
+  ];
 
-  localStorage.setItem(LOCAL_DB_KEY, JSON.stringify(defaultDB));
-  return defaultDB;
+  const sampleReceipts = [
+    {
+      id: 'rcpt-opay-1001',
+      userId: 'std-101',
+      userEmail: 'emmanuel.okon@gmail.com',
+      userName: 'Emmanuel Okon',
+      fileName: 'OPay_Transfer_Receipt_45000.jpg',
+      fileType: 'image/jpeg',
+      fileSize: 245120,
+      fileDataUrl: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="600" height="400" fill="%23060906"/><rect x="20" y="20" width="560" height="360" rx="16" fill="%230e180e" stroke="%2325F431" stroke-width="2"/><text x="300" y="60" fill="%2325F431" font-size="22" font-family="sans-serif" font-weight="bold" text-anchor="middle">OPAY TRANSACTION RECEIPT</text><text x="300" y="90" fill="%23a3a3a3" font-size="12" font-family="sans-serif" text-anchor="middle">SUCCESSFUL TRANSFER TO GHOST FX ACADEMY</text><line x1="50" y1="110" x2="550" y2="110" stroke="%2325F431" stroke-width="1" opacity="0.3"/><text x="60" y="150" fill="%23ffffff" font-size="14" font-family="sans-serif">Sender: Emmanuel Okon</text><text x="60" y="180" fill="%23ffffff" font-size="14" font-family="sans-serif">Recipient Account: 8087423429 (Isreal Emmanuel)</text><text x="60" y="210" fill="%23ffffff" font-size="14" font-family="sans-serif">Bank Name: OPay Digital Services</text><text x="60" y="240" fill="%2325F431" font-size="20" font-family="sans-serif" font-weight="bold">Amount Transferred: &#8358;45,000.00</text><text x="60" y="280" fill="%23a3a3a3" font-size="12" font-family="sans-serif">Ref ID: OPAY202608259918237</text><text x="60" y="310" fill="%23a3a3a3" font-size="12" font-family="sans-serif">Status: SUCCESSFUL / VERIFIED BY OPAY</text></svg>',
+      amount: 45000,
+      currency: 'NGN (₦)',
+      status: 'pending_approval',
+      submittedAt: new Date(Date.now() - 3600000 * 3).toISOString(),
+    },
+    {
+      id: 'rcpt-opay-1002',
+      userId: 'std-102',
+      userEmail: 'blessing.adebayo@yahoo.com',
+      userName: 'Blessing Adebayo',
+      fileName: 'Bank_Payment_Proof_Blessing.png',
+      fileType: 'image/png',
+      fileSize: 312000,
+      fileDataUrl: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="600" height="400" fill="%23060906"/><rect x="20" y="20" width="560" height="360" rx="16" fill="%230e180e" stroke="%23fbbf24" stroke-width="2"/><text x="300" y="60" fill="%23fbbf24" font-size="22" font-family="sans-serif" font-weight="bold" text-anchor="middle">BANK TRANSFER PROOF</text><text x="300" y="90" fill="%23a3a3a3" font-size="12" font-family="sans-serif" text-anchor="middle">GHOST FX VIP MASTERCLASS FEE</text><line x1="50" y1="110" x2="550" y2="110" stroke="%23fbbf24" stroke-width="1" opacity="0.3"/><text x="60" y="150" fill="%23ffffff" font-size="14" font-family="sans-serif">Payer Name: Blessing Adebayo</text><text x="60" y="180" fill="%23ffffff" font-size="14" font-family="sans-serif">Beneficiary: Isreal Emmanuel (8087423429)</text><text x="60" y="210" fill="%23ffffff" font-size="14" font-family="sans-serif">Destination Bank: OPay</text><text x="60" y="240" fill="%23fbbf24" font-size="20" font-family="sans-serif" font-weight="bold">Amount Paid: &#8358;45,000.00</text><text x="60" y="280" fill="%23a3a3a3" font-size="12" font-family="sans-serif">Date: August 2026</text><text x="60" y="310" fill="%2325F431" font-size="12" font-family="sans-serif">Status: PENDING ADMIN APPROVAL</text></svg>',
+      amount: 45000,
+      currency: 'NGN (₦)',
+      status: 'pending_approval',
+      submittedAt: new Date(Date.now() - 3600000 * 1).toISOString(),
+    },
+    {
+      id: 'rcpt-opay-1003',
+      userId: 'std-103',
+      userEmail: 'david.nwa@gmail.com',
+      userName: 'David Nwachukwu',
+      fileName: 'David_Nwa_Receipt_Approved.jpg',
+      fileType: 'image/jpeg',
+      fileSize: 180000,
+      fileDataUrl: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="600" height="400" fill="%23060906"/><rect x="20" y="20" width="560" height="360" rx="16" fill="%230e180e" stroke="%2325F431" stroke-width="2"/><text x="300" y="60" fill="%2325F431" font-size="22" font-family="sans-serif" font-weight="bold" text-anchor="middle">APPROVED PAYMENT RECEIPT</text><text x="300" y="90" fill="%23a3a3a3" font-size="12" font-family="sans-serif" text-anchor="middle">GHOST FX VIP ACCESS UNLOCKED</text><line x1="50" y1="110" x2="550" y2="110" stroke="%2325F431" stroke-width="1" opacity="0.3"/><text x="60" y="150" fill="%23ffffff" font-size="14" font-family="sans-serif">Student Name: David Nwachukwu</text><text x="60" y="180" fill="%23ffffff" font-size="14" font-family="sans-serif">Account Paid: Isreal Emmanuel (8087423429 - OPay)</text><text x="60" y="210" fill="%2325F431" font-size="20" font-family="sans-serif" font-weight="bold">Amount Paid: &#8358;45,000.00</text><text x="60" y="250" fill="%2325F431" font-size="14" font-family="sans-serif" font-weight="bold">Verification Status: APPROVED &amp; VIP ACTIVE</text></svg>',
+      amount: 45000,
+      currency: 'NGN (₦)',
+      status: 'approved',
+      submittedAt: new Date(Date.now() - 3600000 * 24 * 4).toISOString(),
+      reviewedAt: new Date(Date.now() - 3600000 * 24 * 3).toISOString(),
+    }
+  ];
+
+  if (!db) {
+    db = {
+      users: sampleUsers,
+      receipts: sampleReceipts,
+      notifications: [
+        {
+          id: 'notif-1',
+          title: 'Welcome to Ghost FX Academy',
+          message: 'Complete your registration and gain instant access to our trading portal.',
+          date: new Date().toISOString(),
+          read: false,
+        },
+      ],
+      supportTickets: [],
+      bankDetails: {
+        bankName: 'OPay',
+        accountName: 'Isreal Emmanuel',
+        accountNumber: '8087423429',
+        swiftCode: 'OPAYNG',
+        currency: 'NGN (₦)',
+        feeAmount: 42000,
+        instructions:
+          'Please transfer 42,000 Naira (₦42,000) to the OPay account provided (Account Name: Isreal Emmanuel, Account Number: 8087423429). Include your full name or registered email as the transaction reference. Take a screenshot or download the official payment receipt and upload it below for fast verification.',
+        deadlineHours: 48,
+      },
+      announcements: [
+        {
+          id: 'ann-1',
+          title: 'Welcome to Ghost FX Academy!',
+          content: 'We are thrilled to welcome all new students. Access your courses and live trading alerts.',
+          category: 'General',
+          isImportant: true,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+      liveClasses: [
+        {
+          id: 'lc-1',
+          title: 'New London Session Breakdown',
+          instructor: 'Ghost Trader',
+          time: '10:00 AM UTC',
+          status: 'Live Now',
+          meetingUrl: 'https://zoom.us',
+          isVipOnly: true,
+        },
+      ],
+    };
+  } else {
+    // Ensure array structures
+    if (!db.users) db.users = [];
+    if (!db.receipts) db.receipts = [];
+
+    // Repair missing sample users
+    for (const su of sampleUsers) {
+      if (!db.users.some((u: any) => u.id === su.id || u.email.toLowerCase() === su.email.toLowerCase())) {
+        db.users.push(su);
+      }
+    }
+
+    // Repair missing sample receipts
+    for (const sr of sampleReceipts) {
+      if (!db.receipts.some((r: any) => r.id === sr.id)) {
+        db.receipts.push(sr);
+      }
+    }
+
+    if (!db.bankDetails) {
+      db.bankDetails = {
+        bankName: 'OPay',
+        accountName: 'Isreal Emmanuel',
+        accountNumber: '8087423429',
+        swiftCode: 'OPAYNG',
+        currency: 'NGN (₦)',
+        feeAmount: 42000,
+        instructions:
+          'Please transfer 42,000 Naira (₦42,000) to the OPay account provided (Account Name: Isreal Emmanuel, Account Number: 8087423429). Include your full name or registered email as the transaction reference. Take a screenshot or download the official payment receipt and upload it below for fast verification.',
+        deadlineHours: 48,
+      };
+    }
+  }
+
+  saveLocalDB(db);
+  return db;
 }
 
 function saveLocalDB(db: any) {
@@ -243,6 +368,10 @@ export const api = {
   },
 
   async getCurrentUser() {
+    const token = localStorage.getItem('ghostfx_token');
+    if (!token) {
+      return { user: null };
+    }
     try {
       const res = await fetch(`${API_BASE}/auth/me`, {
         headers: getAuthHeaders(),
@@ -253,7 +382,7 @@ export const api = {
       const userId = getCurrentLocalUserId();
       let user = db.users.find((u: any) => u.id === userId);
       if (!user) {
-        user = db.users[0]; // Fallback to first user
+        user = db.users[0];
       }
       return { user };
     }
@@ -532,6 +661,10 @@ export const api = {
   },
 
   async getNotifications() {
+    const token = localStorage.getItem('ghostfx_token');
+    if (!token) {
+      return { notifications: [] };
+    }
     try {
       const res = await fetch(`${API_BASE}/notifications`, {
         headers: getAuthHeaders(),
@@ -583,18 +716,28 @@ export const api = {
       const res = await fetch(`${API_BASE}/admin/stats`, {
         headers: getAuthHeaders(),
       });
-      return await handleResponse<any>(res);
+      const data = await handleResponse<any>(res);
+      return {
+        totalStudents: data.totalStudents ?? data.total_students ?? 0,
+        totalVipStudents: data.totalVipStudents ?? data.vipCount ?? data.total_vip_students ?? 0,
+        pendingApprovals: data.pendingApprovals ?? data.pendingReceipts ?? data.pending_receipts ?? 0,
+        pendingReceipts: data.pendingReceipts ?? data.pendingApprovals ?? data.pending_receipts ?? 0,
+        totalRevenue: data.totalRevenue ?? data.total_revenue ?? 0,
+        vipCount: data.vipCount ?? data.totalVipStudents ?? 0,
+      };
     } catch (err) {
       const db = getLocalDB();
       const students = (db.users || []).filter((u: any) => u.role === 'student');
-      const pendingReceipts = (db.receipts || []).filter((r: any) => r.status === 'pending');
+      const pendingReceipts = (db.receipts || []).filter((r: any) => r.status === 'pending_approval' || r.status === 'pending');
       const approvedReceipts = (db.receipts || []).filter((r: any) => r.status === 'approved');
 
       return {
         totalStudents: students.length,
         totalVipStudents: students.filter((s: any) => s.isVip).length,
         pendingApprovals: pendingReceipts.length,
+        pendingReceipts: pendingReceipts.length,
         totalRevenue: approvedReceipts.reduce((acc: number, r: any) => acc + (r.amount || 42000), 0),
+        vipCount: students.filter((s: any) => s.isVip).length,
       };
     }
   },
@@ -609,12 +752,13 @@ export const api = {
       const db = getLocalDB();
       let students = (db.users || []).filter((u: any) => u.role === 'student');
       if (query) {
-        const q = query.toLowerCase();
+        const q = query.toLowerCase().trim();
         students = students.filter(
           (s: any) =>
-            s.email.toLowerCase().includes(q) ||
-            s.firstName.toLowerCase().includes(q) ||
-            s.lastName.toLowerCase().includes(q)
+            (s.email && s.email.toLowerCase().includes(q)) ||
+            (s.firstName && s.firstName.toLowerCase().includes(q)) ||
+            (s.lastName && s.lastName.toLowerCase().includes(q)) ||
+            (s.country && s.country.toLowerCase().includes(q))
         );
       }
       return { students };
@@ -626,10 +770,25 @@ export const api = {
       const res = await fetch(`${API_BASE}/admin/receipts`, {
         headers: getAuthHeaders(),
       });
-      return await handleResponse<{ receipts: any[] }>(res);
+      const data = await handleResponse<{ receipts: any[] }>(res);
+      const normalized = (data.receipts || []).map((r: any) => ({
+        ...r,
+        submittedAt: r.submittedAt || r.uploadedAt || r.createdAt || new Date().toISOString(),
+        userName: r.userName || r.user_name || r.userEmail || 'Registered Student',
+        userEmail: r.userEmail || r.user_email || 'student@ghostfx.com',
+        amount: r.amount || 42000,
+      }));
+      return { receipts: normalized };
     } catch (err) {
       const db = getLocalDB();
-      return { receipts: db.receipts || [] };
+      const receipts = (db.receipts || []).map((r: any) => ({
+        ...r,
+        submittedAt: r.submittedAt || r.uploadedAt || new Date().toISOString(),
+        userName: r.userName || r.userEmail || 'Registered Student',
+        userEmail: r.userEmail || 'student@ghostfx.com',
+        amount: r.amount || 42000,
+      }));
+      return { receipts };
     }
   },
 

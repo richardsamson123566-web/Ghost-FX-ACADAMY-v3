@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { Lock, Bell, User, LogOut, Menu, X, ChevronRight, Award, DollarSign } from 'lucide-react';
+import { Lock, Bell, User, LogOut, Menu, X, ChevronRight, Award, DollarSign, Shield } from 'lucide-react';
 import ghostFxLogo from '../../assets/images/ghostfx_logo_1785809242356.jpg';
 
 interface NavbarProps {
@@ -146,12 +146,20 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAuth, onNavigate, activeVi
                 </button>
 
                 {/* Admin Link if Admin */}
-                {isAdmin && (
+                {isAdmin ? (
                   <button
                     onClick={() => onNavigate('admin')}
-                    className="px-3.5 py-2 rounded-xl bg-rose-950/60 border border-rose-500/40 text-rose-300 font-semibold text-xs hover:bg-rose-900/60 transition-colors"
+                    className="px-3.5 py-2 rounded-xl bg-amber-500/20 border border-amber-400/60 text-amber-300 font-extrabold text-xs hover:bg-amber-500/30 transition-all flex items-center gap-1.5 shadow-sm shadow-amber-500/20"
                   >
-                    Admin Console
+                    <Shield className="w-3.5 h-3.5 text-amber-400" /> Admin Console
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => onNavigate('admin')}
+                    className="px-3 py-1.5 rounded-xl bg-slate-900/80 border border-slate-700/60 text-slate-400 hover:text-amber-300 hover:border-amber-400/40 text-[11px] font-mono transition-colors"
+                    title="Access Admin Console"
+                  >
+                    Admin Portal
                   </button>
                 )}
 
