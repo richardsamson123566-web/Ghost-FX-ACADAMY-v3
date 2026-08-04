@@ -2,7 +2,33 @@
  * Ghost FX Academy - Frontend API Client
  */
 
-const API_BASE = '/api';
+const BACKEND_URL = 'https://ais-pre-ajpqzzg2dmtanpaayqtvic-317809820972.europe-west1.run.app';
+
+function getApiBaseUrl(): string {
+  // If custom env var is provided
+  if (import.meta.env.VITE_API_URL) {
+    const custom = import.meta.env.VITE_API_URL;
+    return custom.endsWith('/api') ? custom : `${custom}/api`;
+  }
+
+  // If running on static hosting providers like Netlify, Vercel, GitHub Pages, etc.
+  if (typeof window !== 'undefined') {
+    const hostname = window.location.hostname;
+    if (
+      hostname.includes('netlify.app') ||
+      hostname.includes('vercel.app') ||
+      hostname.includes('github.io') ||
+      hostname.includes('surge.sh')
+    ) {
+      return `${BACKEND_URL}/api`;
+    }
+  }
+
+  // Default relative path for full-stack deployment
+  return '/api';
+}
+
+const API_BASE = getApiBaseUrl();
 
 function getAuthHeaders(): HeadersInit {
   const token = localStorage.getItem('ghostfx_token');

@@ -315,8 +315,20 @@ function saveDatabase() {
   }
 }
 
-// Seed default admin user
+// Seed default admin user & ensure updated bank details
 async function seedInitialData() {
+  // Always ensure default bank details reflect OPay and 42,000 Naira
+  db.bankDetails = {
+    bankName: 'OPay',
+    accountName: 'Isreal Emmanuel',
+    accountNumber: '8087423429',
+    swiftCode: 'OPAYNG',
+    currency: 'NGN (₦)',
+    feeAmount: 42000,
+    instructions: 'Please transfer 42,000 Naira (₦42,000) to the OPay account provided (Account Name: Isreal Emmanuel, Account Number: 8087423429). Include your full name or registered email as the transaction reference. Take a screenshot or download the official payment receipt and upload it below for fast verification.',
+    deadlineHours: 48,
+  };
+
   const adminEmail = process.env.ADMIN_EMAIL || 'admin@ghostfxacademy.com';
   const existingAdmin = db.users.find(u => u.email.toLowerCase() === adminEmail.toLowerCase());
   if (!existingAdmin) {
@@ -327,7 +339,7 @@ async function seedInitialData() {
       lastName: 'Master Admin',
       email: adminEmail,
       phone: '+1 (800) 555-GHOST',
-      country: 'United States',
+      country: 'Nigeria',
       passwordHash,
       role: 'admin',
       paymentStatus: 'approved',
@@ -341,7 +353,7 @@ async function seedInitialData() {
       settings: {
         displayName: 'Ghost FX Master Admin',
         phone: '+1 (800) 555-GHOST',
-        country: 'United States',
+        country: 'Nigeria',
         theme: 'dark',
         emailNotifications: true,
         liveClassAlerts: true,
@@ -353,9 +365,9 @@ async function seedInitialData() {
       }
     };
     db.users.push(adminUser);
-    saveDatabase();
     console.log(`Seeded Admin User: ${adminEmail}`);
   }
+  saveDatabase();
 }
 
 loadDatabase();
