@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Shield, Users, DollarSign, CheckCircle2, XCircle, Search, Eye, Megaphone, Building, RefreshCw, AlertCircle, Trash2, Edit3, Award, FileText, Download, BookOpen, Video, Plus, Upload, Key, Lock, Check, Rocket, TrendingUp, Sparkles, HelpCircle, ChevronRight } from 'lucide-react';
 import { api } from '../../services/api';
-import { PaymentReceipt, User, Announcement, Course, Lesson } from '../../types';
+import { PaymentReceipt, User, Announcement, Course, Lesson, CourseResource } from '../../types';
 
 export const AdminPanel: React.FC = () => {
   const { user } = useAuth();
@@ -20,6 +20,7 @@ export const AdminPanel: React.FC = () => {
   // Students & Password Management
   const [students, setStudents] = useState<User[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'approved' | 'pending' | 'unpaid' | 'rejected'>('all');
   const [passwordModalStudent, setPasswordModalStudent] = useState<User | null>(null);
   const [newStudentPassword, setNewStudentPassword] = useState('');
   const [passwordMsg, setPasswordMsg] = useState('');
@@ -38,6 +39,21 @@ export const AdminPanel: React.FC = () => {
   const [newPdfUrl, setNewPdfUrl] = useState('');
   const [pdfUploading, setPdfUploading] = useState(false);
   const [videoUploading, setVideoUploading] = useState(false);
+
+  // Dedicated Course Resources Manager State
+  const [resourcesList, setResourcesList] = useState<CourseResource[]>([]);
+  const [selectedResourceForPreview, setSelectedResourceForPreview] = useState<CourseResource | null>(null);
+
+  // New Resource Form
+  const [resTitle, setResTitle] = useState('');
+  const [resType, setResType] = useState<'pdf' | 'video'>('pdf');
+  const [resModuleId, setResModuleId] = useState<string>('mod-1');
+  const [resUrl, setResUrl] = useState('');
+  const [resFileSize, setResFileSize] = useState('');
+  const [resRequiresVip, setResRequiresVip] = useState<boolean>(true);
+  const [resDescription, setResDescription] = useState('');
+  const [resUploading, setResUploading] = useState(false);
+  const [resFilterModule, setResFilterModule] = useState<string>('all');
 
   // Announcements Form
   const [annTitle, setAnnTitle] = useState('');
@@ -71,12 +87,13 @@ export const AdminPanel: React.FC = () => {
     setLoading(true);
     setError('');
     try {
-      const [statsRes, receiptsRes, studentsRes, bankRes, coursesRes] = await Promise.allSettled([
+      const [statsRes, receiptsRes, studentsRes, bankRes, coursesRes, resourcesRes] = await Promise.allSettled([
         api.getAdminStats(),
         api.getAdminReceipts(),
         api.getAdminStudents(searchQuery),
         api.getBankDetails(),
         api.getCourses(),
+        api.getCourseResources(),
       ]);
 
       if (statsRes.status === 'fulfilled' && statsRes.value) {
@@ -93,6 +110,9 @@ export const AdminPanel: React.FC = () => {
       }
       if (coursesRes.status === 'fulfilled' && coursesRes.value) {
         setCoursesList(coursesRes.value.courses || []);
+      }
+      if (resourcesRes.status === 'fulfilled' && resourcesRes.value) {
+        setResourcesList(resourcesRes.value.resources || []);
       }
     } catch (err: any) {
       setError(err.message || 'Failed to fetch admin data.');
@@ -313,6 +333,67 @@ export const AdminPanel: React.FC = () => {
     }
   };
 
+  // Approve student payment
+  const handleApproveStudentPayment = async (student: User) => {
+    const studentReceipt = receipts.find(
+      r => (r.userId && r.userId === student.id) || (r.userEmail && r.userEmail.toLowerCase() === student.email.toLowerCase())
+    ) || student.latestReceipt || (student.receipts && student.receipts[0]);
+
+    try {
+      if (studentReceipt && studentReceipt.id) {
+        await api.approvePayment(studentReceipt.id);
+      } else {
+        await api.updateUserRoleOrStatus(student.id, {
+          isVip: true,
+          paymentStatus: 'approved',
+        });
+      }
+      const msgText = `Payment approved & VIP access unlocked for ${student.firstName} ${student.lastName}!`;
+      setMsg(msgText);
+      showToast(msgText, 'success');
+      fetchAllData();
+    } catch (err: any) {
+      const errText = err.message || 'Failed to approve payment.';
+      setError(errText);
+      showToast(errText, 'error');
+    }
+  };
+
+  // Delete student record
+  const handleDeleteStudent = async (studentId: string, studentName: string) => {
+    if (!window.confirm(`Are you sure you want to permanently delete student account "${studentName}"? This action cannot be undone.`)) {
+      return;
+    }
+    try {
+      await api.deleteStudent(studentId);
+      const msgText = `Student record for "${studentName}" deleted successfully.`;
+      setMsg(msgText);
+      showToast(msgText, 'info');
+      fetchAllData();
+    } catch (err: any) {
+      const errText = err.message || 'Failed to delete student record.';
+      setError(errText);
+      showToast(errText, 'error');
+    }
+  };
+
+  // View student payment receipt
+  const handleViewStudentReceipt = (student: User) => {
+    const studentReceipt = receipts.find(
+      r => (r.userId && r.userId === student.id) || (r.userEmail && r.userEmail.toLowerCase() === student.email.toLowerCase())
+    ) || student.latestReceipt || (student.receipts && student.receipts[0]);
+
+    if (studentReceipt) {
+      setSelectedReceipt(studentReceipt);
+      setRejecting(false);
+      setRejectReason('');
+      setActiveTab('receipts');
+      showToast(`Viewing payment receipt for ${student.firstName} ${student.lastName}`, 'info');
+    } else {
+      showToast(`No payment receipt uploaded by ${student.firstName} ${student.lastName} yet.`, 'info');
+    }
+  };
+
   const handleExportStudentsCSV = () => {
     if (!students || students.length === 0) {
       setError('No student records to export.');
@@ -340,6 +421,124 @@ export const AdminPanel: React.FC = () => {
     link.click();
     document.body.removeChild(link);
     setMsg('Student directory exported to CSV / Excel spreadsheet successfully!');
+  };
+
+  // Submit New Course Resource Handler
+  const handleUploadNewResource = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resTitle.trim()) {
+      showToast('Please enter a resource title.', 'error');
+      return;
+    }
+    if (!resUrl.trim()) {
+      showToast('Please upload a file or provide a valid resource URL.', 'error');
+      return;
+    }
+
+    setResUploading(true);
+    try {
+      const moduleMap: Record<string, string> = {
+        'mod-1': 'Module 1: Foundations of Institutional Trading',
+        'mod-2': 'Module 2: Liquidity Engineering & Order Blocks',
+        'mod-3': 'Module 3: Precision Entry Models & Risk Architecture',
+        'mod-4': 'Module 4: Funded Account Mastery & Trader Psychology',
+      };
+
+      const res = await api.uploadCourseResource({
+        title: resTitle.trim(),
+        type: resType,
+        url: resUrl,
+        moduleId: resModuleId,
+        moduleTitle: moduleMap[resModuleId] || resModuleId,
+        fileSize: resFileSize || (resType === 'pdf' ? '2.5 MB' : '28.0 MB'),
+        requiresVip: resRequiresVip,
+        description: resDescription.trim(),
+      });
+
+      if (res.success) {
+        const msgText = `Uploaded resource "${resTitle}" attached to ${moduleMap[resModuleId] || resModuleId}!`;
+        setMsg(msgText);
+        showToast(msgText, 'success');
+        setResTitle('');
+        setResUrl('');
+        setResFileSize('');
+        setResDescription('');
+        fetchAllData();
+      }
+    } catch (err: any) {
+      const errText = err.message || 'Failed to upload resource.';
+      setError(errText);
+      showToast(errText, 'error');
+    } finally {
+      setResUploading(false);
+    }
+  };
+
+  // Toggle VIP Status for Resource
+  const handleToggleResourceVipStatus = async (resource: CourseResource) => {
+    try {
+      const newVip = !resource.requiresVip;
+      await api.toggleResourceVip(resource.id, newVip);
+      const msgText = `Resource "${resource.title}" assigned to ${newVip ? 'VIP Tier Only' : 'Public / Free Access'}.`;
+      setMsg(msgText);
+      showToast(msgText, 'info');
+      fetchAllData();
+    } catch (err: any) {
+      const errText = err.message || 'Failed to update VIP status.';
+      setError(errText);
+      showToast(errText, 'error');
+    }
+  };
+
+  // Delete Course Resource
+  const handleDeleteCourseResource = async (resource: CourseResource) => {
+    if (!window.confirm(`Are you sure you want to permanently delete course resource "${resource.title}"?`)) {
+      return;
+    }
+    try {
+      await api.deleteCourseResource(resource.id);
+      const msgText = `Course resource "${resource.title}" deleted successfully.`;
+      setMsg(msgText);
+      showToast(msgText, 'info');
+      fetchAllData();
+    } catch (err: any) {
+      const errText = err.message || 'Failed to delete resource.';
+      setError(errText);
+      showToast(errText, 'error');
+    }
+  };
+
+  // File Select Handler for Course Resources (PDF or MP4/WebM)
+  const handleResourceFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setResUploading(true);
+    const sizeInMb = (file.size / (1024 * 1024)).toFixed(1) + ' MB';
+    setResFileSize(sizeInMb);
+
+    if (!resTitle) {
+      const nameWithoutExt = file.name.replace(/\.[^/.]+$/, "");
+      setResTitle(nameWithoutExt);
+    }
+
+    if (file.type.includes('pdf')) {
+      setResType('pdf');
+    } else if (file.type.includes('video')) {
+      setResType('video');
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setResUrl(reader.result as string);
+      setResUploading(false);
+      showToast(`File "${file.name}" (${sizeInMb}) loaded successfully!`, 'success');
+    };
+    reader.onerror = () => {
+      showToast('Failed to process file.', 'error');
+      setResUploading(false);
+    };
+    reader.readAsDataURL(file);
   };
 
   return (
@@ -419,7 +618,7 @@ export const AdminPanel: React.FC = () => {
       <div className="flex flex-wrap gap-2 border-b border-[#25F431]/20 pb-2">
         {[
           { id: 'receipts', label: `Pending Receipts (${stats?.pendingReceipts || 0})`, icon: DollarSign },
-          { id: 'students', label: 'Student Directory & Passwords', icon: Users },
+          { id: 'students', label: 'Registered Students Directory', icon: Users },
           { id: 'courses', label: 'Course & PDF Uploads', icon: BookOpen },
           { id: 'announcements', label: 'Broadcast Announcements', icon: Megaphone },
           { id: 'bank', label: 'Bank Details Config', icon: Building },
@@ -660,30 +859,49 @@ export const AdminPanel: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 2: STUDENT DIRECTORY */}
+      {/* TAB 2: REGISTERED STUDENTS DIRECTORY */}
       {activeTab === 'students' && (
         <div className="bg-[#091109]/85 border border-[#25F431]/30 rounded-3xl p-6 shadow-xl space-y-4 backdrop-blur-md">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <h2 className="text-lg font-bold font-serif text-white flex items-center gap-2">
-              <Users className="w-5 h-5 text-[#25F431]" /> Registered Students Directory
-            </h2>
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+              <h2 className="text-lg font-bold font-serif text-white flex items-center gap-2">
+                <Users className="w-5 h-5 text-[#25F431]" /> Registered Students Directory
+              </h2>
+              <p className="text-xs text-neutral-400 mt-0.5">
+                Manage student accounts, verify payment submissions, view uploaded receipts, and control VIP permissions.
+              </p>
+            </div>
 
-            <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+            <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
               <button
                 onClick={handleExportStudentsCSV}
-                className="px-3 py-2 rounded-xl bg-[#25F431]/20 hover:bg-[#25F431]/30 border border-[#25F431]/40 text-[#25F431] text-xs font-bold flex items-center gap-2 transition-all shadow-sm"
+                className="px-3 py-2 rounded-xl bg-[#25F431]/20 hover:bg-[#25F431]/30 border border-[#25F431]/40 text-[#25F431] text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm"
                 title="Download CSV spreadsheet of all registered students"
               >
-                <Download className="w-3.5 h-3.5" /> Export Excel / CSV Sheet
+                <Download className="w-3.5 h-3.5" /> Export Excel / CSV
               </button>
 
-              <div className="relative flex-1 sm:w-64">
+              {/* Status Filter Selector */}
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as any)}
+                className="bg-[#060906] border border-[#25F431]/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#25F431] font-mono"
+              >
+                <option value="all">All Statuses ({students.length})</option>
+                <option value="approved">Approved / VIP ({students.filter(s => s.isVip || s.paymentStatus === 'approved').length})</option>
+                <option value="pending">Pending Verification ({students.filter(s => s.paymentStatus === 'pending' || s.paymentStatus === 'pending_approval').length})</option>
+                <option value="unpaid">Free Tier / Unpaid ({students.filter(s => !s.isVip && (!s.paymentStatus || s.paymentStatus === 'unpaid')).length})</option>
+                <option value="rejected">Rejected ({students.filter(s => s.paymentStatus === 'rejected').length})</option>
+              </select>
+
+              {/* Search Bar */}
+              <div className="relative flex-1 md:w-60">
                 <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-2.5" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search students..."
+                  placeholder="Search name or email..."
                   className="w-full bg-[#060906] border border-[#25F431]/30 rounded-xl pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-[#25F431]"
                 />
               </div>
@@ -702,75 +920,178 @@ export const AdminPanel: React.FC = () => {
                 </div>
               ))}
             </div>
-          ) : students.length === 0 ? (
-            <div className="bg-[#060906]/80 border border-neutral-800 rounded-2xl p-10 text-center space-y-3 my-2">
-              <div className="w-14 h-14 rounded-2xl bg-neutral-900 border border-neutral-800 text-neutral-400 flex items-center justify-center mx-auto">
-                <Users className="w-7 h-7" />
-              </div>
-              <h3 className="text-sm font-bold text-white font-mono uppercase tracking-wider">No Student Records Found</h3>
-              <p className="text-xs text-neutral-400 max-w-md mx-auto leading-relaxed">
-                {searchQuery ? `No student profiles match the search "${searchQuery}". Try searching by another name or email.` : 'No registered student accounts found in the academy database.'}
-              </p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#060906] text-neutral-300 font-mono text-[10px] uppercase">
-                  <tr>
-                    <th className="p-3">Name</th>
-                    <th className="p-3">Email</th>
-                    <th className="p-3">Country</th>
-                    <th className="p-3">Status</th>
-                    <th className="p-3">Registered</th>
-                    <th className="p-3">Manage Password</th>
-                    <th className="p-3 text-right">VIP Access</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#25F431]/20">
-                  {students.map((st) => (
-                    <tr key={st.id} className="hover:bg-[#060906]/50">
-                      <td className="p-3 font-bold text-white">{st.firstName} {st.lastName}</td>
-                      <td className="p-3 text-neutral-300">{st.email}</td>
-                      <td className="p-3 text-neutral-300">{st.country || 'N/A'}</td>
-                      <td className="p-3">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase font-bold ${
-                          st.isVip ? 'bg-[#25F431]/20 text-[#25F431] border border-[#25F431]/40' : 'bg-[#060906] text-neutral-400 border border-neutral-800'
-                        }`}>
-                          {st.isVip ? 'VIP Member' : 'Free Member'}
-                        </span>
-                      </td>
-                      <td className="p-3 font-mono text-[10px] text-neutral-400">
-                        {st.createdAt ? new Date(st.createdAt).toLocaleDateString() : 'Recent'}
-                      </td>
-                      <td className="p-3">
-                        <button
-                          onClick={() => {
-                            setPasswordModalStudent(st);
-                            setNewStudentPassword('');
-                            setPasswordMsg('');
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-[#25F431]/15 hover:bg-[#25F431]/30 border border-[#25F431]/30 text-[#25F431] text-[10px] font-bold font-mono flex items-center gap-1.5 transition-all"
-                          title="Reset or change student password"
-                        >
-                          <Key className="w-3 h-3 text-[#25F431]" /> Change Password
-                        </button>
-                      </td>
-                      <td className="p-3 text-right">
-                        <button
-                          onClick={() => handleToggleVip(st.id, st.isVip)}
-                          className={`px-3 py-1 rounded text-[10px] font-bold ${
-                            st.isVip ? 'bg-red-950 text-red-300 border border-red-500/30' : 'bg-[#25F431] text-black shadow-sm shadow-[#25F431]/20'
-                          }`}
-                        >
-                          {st.isVip ? 'Revoke VIP' : 'Grant VIP Access'}
-                        </button>
-                      </td>
+          ) : (() => {
+            const filteredStudents = students.filter(st => {
+              // Status Filter
+              if (statusFilter === 'approved' && !st.isVip && st.paymentStatus !== 'approved') return false;
+              if (statusFilter === 'pending' && st.paymentStatus !== 'pending' && st.paymentStatus !== 'pending_approval') return false;
+              if (statusFilter === 'unpaid' && (st.isVip || (st.paymentStatus && st.paymentStatus !== 'unpaid'))) return false;
+              if (statusFilter === 'rejected' && st.paymentStatus !== 'rejected') return false;
+
+              // Search Filter (if local client search supplement)
+              if (searchQuery) {
+                const q = searchQuery.toLowerCase().trim();
+                const fn = (st.firstName || '').toLowerCase();
+                const ln = (st.lastName || '').toLowerCase();
+                const em = (st.email || '').toLowerCase();
+                const ct = (st.country || '').toLowerCase();
+                return fn.includes(q) || ln.includes(q) || em.includes(q) || ct.includes(q);
+              }
+              return true;
+            });
+
+            if (filteredStudents.length === 0) {
+              return (
+                <div className="bg-[#060906]/80 border border-neutral-800 rounded-2xl p-10 text-center space-y-3 my-2">
+                  <div className="w-14 h-14 rounded-2xl bg-neutral-900 border border-neutral-800 text-neutral-400 flex items-center justify-center mx-auto">
+                    <Users className="w-7 h-7" />
+                  </div>
+                  <h3 className="text-sm font-bold text-white font-mono uppercase tracking-wider">No Student Records Found</h3>
+                  <p className="text-xs text-neutral-400 max-w-md mx-auto leading-relaxed">
+                    {searchQuery || statusFilter !== 'all'
+                      ? `No student profiles match search criteria (Search: "${searchQuery}", Filter: "${statusFilter}"). Try adjusting search parameters.`
+                      : 'No registered student accounts found in the academy database.'}
+                  </p>
+                </div>
+              );
+            }
+
+            return (
+              <div className="overflow-x-auto rounded-2xl border border-[#25F431]/20">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#060906] text-neutral-300 font-mono text-[10px] uppercase border-b border-[#25F431]/20">
+                    <tr>
+                      <th className="p-3.5">Full Name</th>
+                      <th className="p-3.5">Email Address</th>
+                      <th className="p-3.5">Registration Date</th>
+                      <th className="p-3.5">Payment / Verification Status</th>
+                      <th className="p-3.5 text-center">Action Controls</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  </thead>
+                  <tbody className="divide-y divide-[#25F431]/15 bg-[#070b07]/50">
+                    {filteredStudents.map((st) => {
+                      const studentReceipt = receipts.find(
+                        r => (r.userId && r.userId === st.id) || (r.userEmail && r.userEmail.toLowerCase() === st.email.toLowerCase())
+                      ) || st.latestReceipt || (st.receipts && st.receipts[0]);
+
+                      const hasReceipt = !!studentReceipt;
+
+                      return (
+                        <tr key={st.id} className="hover:bg-[#060906] transition-colors">
+                          {/* 1. Full Name */}
+                          <td className="p-3.5">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-8 h-8 rounded-full bg-[#25F431]/15 border border-[#25F431]/40 text-[#25F431] font-bold flex items-center justify-center text-xs shrink-0 font-mono">
+                                {st.firstName?.[0]?.toUpperCase() || 'S'}{st.lastName?.[0]?.toUpperCase() || 'FX'}
+                              </div>
+                              <div>
+                                <div className="font-bold text-white text-xs">{st.firstName} {st.lastName}</div>
+                                <div className="text-[10px] text-neutral-400 flex items-center gap-1 font-mono">
+                                  <span>{st.country || 'Nigeria'}</span>
+                                  {st.phone && <span>• {st.phone}</span>}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* 2. Email Address */}
+                          <td className="p-3.5">
+                            <div className="font-mono text-xs text-neutral-200">{st.email}</div>
+                            <div className="text-[10px] text-neutral-500 font-mono">ID: {st.id.substring(0, 12)}...</div>
+                          </td>
+
+                          {/* 3. Registration Date */}
+                          <td className="p-3.5 font-mono text-xs text-neutral-300">
+                            {st.createdAt ? new Date(st.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Recent'}
+                          </td>
+
+                          {/* 4. Payment / Verification Status */}
+                          <td className="p-3.5">
+                            {st.isVip || st.paymentStatus === 'approved' ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-mono uppercase font-bold bg-[#25F431]/20 text-[#25F431] border border-[#25F431]/40">
+                                <CheckCircle2 className="w-3 h-3" /> VIP Approved
+                              </span>
+                            ) : st.paymentStatus === 'pending' || st.paymentStatus === 'pending_approval' ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-mono uppercase font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse">
+                                <AlertCircle className="w-3 h-3" /> Pending Verification
+                              </span>
+                            ) : st.paymentStatus === 'rejected' ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-mono uppercase font-bold bg-red-950 text-red-300 border border-red-500/40">
+                                <XCircle className="w-3 h-3" /> Payment Rejected
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-mono uppercase font-bold bg-neutral-900 text-neutral-400 border border-neutral-800">
+                                Free Tier Student
+                              </span>
+                            )}
+                          </td>
+
+                          {/* 5. Action Buttons */}
+                          <td className="p-3.5 text-center">
+                            <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                              {/* Approve Payment Button */}
+                              {(!st.isVip && st.paymentStatus !== 'approved') ? (
+                                <button
+                                  onClick={() => handleApproveStudentPayment(st)}
+                                  className="px-2.5 py-1 rounded-lg bg-[#25F431] text-black hover:brightness-110 text-[10px] font-extrabold flex items-center gap-1 transition-all shadow-sm shadow-[#25F431]/20"
+                                  title="Approve payment & grant VIP access"
+                                >
+                                  <CheckCircle2 className="w-3 h-3" /> Approve Payment
+                                </button>
+                              ) : (
+                                <button
+                                  onClick={() => handleToggleVip(st.id, true)}
+                                  className="px-2 py-1 rounded-lg bg-red-950/60 hover:bg-red-900 border border-red-500/30 text-red-300 text-[10px] font-bold transition-all"
+                                  title="Revoke VIP Access"
+                                >
+                                  Revoke VIP
+                                </button>
+                              )}
+
+                              {/* View Receipt Button */}
+                              <button
+                                onClick={() => handleViewStudentReceipt(st)}
+                                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold font-mono flex items-center gap-1 transition-all border ${
+                                  hasReceipt
+                                    ? 'bg-sky-500/20 hover:bg-sky-500/30 border-sky-400/50 text-sky-300'
+                                    : 'bg-neutral-900 border-neutral-800 text-neutral-500 hover:text-neutral-300'
+                                }`}
+                                title={hasReceipt ? "View uploaded payment receipt" : "No receipt uploaded"}
+                              >
+                                <Eye className="w-3 h-3" /> {hasReceipt ? 'View Receipt' : 'No Receipt'}
+                              </button>
+
+                              {/* Change Password Button */}
+                              <button
+                                onClick={() => {
+                                  setPasswordModalStudent(st);
+                                  setNewStudentPassword('');
+                                  setPasswordMsg('');
+                                }}
+                                className="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/30 text-amber-300 text-[10px] font-bold font-mono flex items-center gap-1 transition-all"
+                                title="Reset or change student portal password"
+                              >
+                                <Key className="w-3 h-3 text-amber-400" /> Password
+                              </button>
+
+                              {/* Delete Student Button */}
+                              <button
+                                onClick={() => handleDeleteStudent(st.id, `${st.firstName} ${st.lastName}`)}
+                                className="p-1.5 rounded-lg bg-red-950/70 hover:bg-red-900 border border-red-500/40 text-red-400 hover:text-white transition-all"
+                                title="Delete student account"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            );
+          })()}
 
           {/* Student Password Reset Modal */}
           {passwordModalStudent && (
@@ -982,7 +1303,299 @@ export const AdminPanel: React.FC = () => {
 
       {/* TAB 5: COURSE & LESSON RESOURCE MANAGER */}
       {activeTab === 'courses' && (
-        <div className="space-y-6">
+        <div className="space-y-8">
+          
+          {/* SECTION A: COURSE RESOURCES UPLOAD MANAGER */}
+          <div className="bg-[#091109]/90 border-2 border-[#25F431]/40 rounded-3xl p-6 shadow-2xl space-y-6 backdrop-blur-md">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#25F431]/30 pb-4">
+              <div>
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#25F431]/20 border border-[#25F431]/50 text-[10px] font-mono font-bold text-[#25F431] uppercase mb-1">
+                  <Upload className="w-3.5 h-3.5 text-[#25F431]" /> Master Upload Console
+                </div>
+                <h2 className="text-xl font-extrabold font-serif text-white flex items-center gap-2">
+                  Course Resources Upload Manager
+                </h2>
+                <p className="text-xs text-neutral-300 mt-1">
+                  Upload PDF documents and MP4/WebM video files directly to specific curriculum modules, set VIP access restrictions, and manage resources.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-700 text-xs font-mono font-bold text-[#25F431]">
+                  {resourcesList.length} Uploaded Files
+                </span>
+              </div>
+            </div>
+
+            {/* Upload Form */}
+            <form onSubmit={handleUploadNewResource} className="bg-[#060906] border border-[#25F431]/30 rounded-2xl p-5 space-y-5">
+              <h3 className="text-sm font-extrabold font-mono text-[#25F431] uppercase tracking-wider flex items-center gap-2">
+                <Plus className="w-4 h-4 text-[#25F431]" /> Attach New Resource (PDF / MP4 / WebM)
+              </h3>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-[11px] font-mono text-neutral-300 uppercase mb-1">Resource Title *</label>
+                  <input
+                    type="text"
+                    value={resTitle}
+                    onChange={(e) => setResTitle(e.target.value)}
+                    placeholder="e.g. SMC Order Block & FVG Playbook"
+                    className="w-full bg-[#091109] border border-[#25F431]/30 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#25F431]"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-mono text-neutral-300 uppercase mb-1">Attach to Module *</label>
+                  <select
+                    value={resModuleId}
+                    onChange={(e) => setResModuleId(e.target.value)}
+                    className="w-full bg-[#091109] border border-[#25F431]/30 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#25F431]"
+                  >
+                    <option value="mod-1">Module 1: Foundations of Institutional Trading</option>
+                    <option value="mod-2">Module 2: Liquidity Engineering & Order Blocks</option>
+                    <option value="mod-3">Module 3: Precision Entry Models & Risk Architecture</option>
+                    <option value="mod-4">Module 4: Funded Account Mastery & Trader Psychology</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-mono text-neutral-300 uppercase mb-1">Resource Type</label>
+                  <div className="flex items-center space-x-2">
+                    <button
+                      type="button"
+                      onClick={() => setResType('pdf')}
+                      className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                        resType === 'pdf'
+                          ? 'bg-[#25F431] text-black shadow-lg shadow-[#25F431]/20 font-extrabold'
+                          : 'bg-[#091109] text-neutral-300 border border-neutral-800 hover:text-white'
+                      }`}
+                    >
+                      <FileText className="w-3.5 h-3.5" /> PDF Document
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setResType('video')}
+                      className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                        resType === 'video'
+                          ? 'bg-[#25F431] text-black shadow-lg shadow-[#25F431]/20 font-extrabold'
+                          : 'bg-[#091109] text-neutral-300 border border-neutral-800 hover:text-white'
+                      }`}
+                    >
+                      <Video className="w-3.5 h-3.5" /> MP4/WebM Video
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Input for File Upload or Direct URL */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-mono text-neutral-300 uppercase mb-1">
+                    Upload File ({resType === 'pdf' ? '.PDF Document' : '.MP4 / .WebM Video'})
+                  </label>
+                  <label className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-[#25F431]/40 rounded-2xl bg-[#091109] hover:border-[#25F431] cursor-pointer transition-colors group">
+                    <Upload className="w-6 h-6 text-[#25F431] mb-1 group-hover:scale-110 transition-transform" />
+                    <span className="text-xs text-neutral-200 font-bold">
+                      {resUploading ? 'Processing File...' : `Choose ${resType === 'pdf' ? 'PDF Document' : 'MP4/WebM Video'} File`}
+                    </span>
+                    <span className="text-[10px] text-neutral-400 mt-0.5">Click to browse or drag file here</span>
+                    <input
+                      type="file"
+                      accept={resType === 'pdf' ? 'application/pdf' : 'video/mp4,video/webm,video/quicktime'}
+                      onChange={handleResourceFileSelect}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-mono text-neutral-300 uppercase mb-1">
+                    OR Direct External File / Stream URL
+                  </label>
+                  <input
+                    type="url"
+                    value={resUrl}
+                    onChange={(e) => setResUrl(e.target.value)}
+                    placeholder={
+                      resType === 'pdf'
+                        ? 'https://example.com/downloads/SMC_Guide.pdf'
+                        : 'https://example.com/videos/lesson_masterclass.mp4'
+                    }
+                    className="w-full bg-[#091109] border border-[#25F431]/30 rounded-2xl px-4 py-3 text-xs text-white focus:outline-none focus:border-[#25F431] font-mono"
+                  />
+                  {resUrl && (
+                    <div className="p-2 bg-[#25F431]/10 border border-[#25F431]/30 rounded-xl text-[10px] text-[#25F431] font-mono truncate">
+                      ✓ File Target Set ({resFileSize || 'URL Source'})
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+                <div className="md:col-span-2">
+                  <label className="block text-[11px] font-mono text-neutral-300 uppercase mb-1">Resource Description / Notes (Optional)</label>
+                  <input
+                    type="text"
+                    value={resDescription}
+                    onChange={(e) => setResDescription(e.target.value)}
+                    placeholder="Brief description for students..."
+                    className="w-full bg-[#091109] border border-[#25F431]/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#25F431]"
+                  />
+                </div>
+
+                <div className="flex items-center space-x-2 pt-4">
+                  <input
+                    type="checkbox"
+                    id="resRequiresVip"
+                    checked={resRequiresVip}
+                    onChange={(e) => setResRequiresVip(e.target.checked)}
+                    className="w-4 h-4 rounded accent-[#25F431] cursor-pointer"
+                  />
+                  <label htmlFor="resRequiresVip" className="text-xs text-neutral-200 cursor-pointer font-semibold">
+                    Assign to <span className="text-[#ffd700] font-bold">VIP Tier Only</span> (Requires Payment Approval)
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex justify-end pt-2">
+                <button
+                  type="submit"
+                  disabled={resUploading || !resUrl}
+                  className="px-6 py-3 rounded-2xl bg-gradient-to-r from-[#25F431] via-[#24EE31] to-[#23ED30] text-black font-extrabold text-xs hover:brightness-110 shadow-lg shadow-[#25F431]/20 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <Upload className="w-4 h-4 text-black" />
+                  {resUploading ? 'Processing & Attaching...' : 'Upload & Attach Resource to Module'}
+                </button>
+              </div>
+            </form>
+
+            {/* Preview List of Uploaded Files */}
+            <div className="space-y-4 pt-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#25F431]/20 pb-3">
+                <h3 className="text-sm font-extrabold font-serif text-white flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-[#25F431]" /> Uploaded Course Resources Directory & Preview
+                </h3>
+
+                {/* Filter buttons */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-mono text-neutral-400 uppercase mr-1">Filter Module:</span>
+                  {[
+                    { id: 'all', label: 'All Modules' },
+                    { id: 'mod-1', label: 'Module 1' },
+                    { id: 'mod-2', label: 'Module 2' },
+                    { id: 'mod-3', label: 'Module 3' },
+                    { id: 'mod-4', label: 'Module 4' },
+                  ].map((m) => (
+                    <button
+                      key={m.id}
+                      onClick={() => setResFilterModule(m.id)}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold transition-all ${
+                        resFilterModule === m.id
+                          ? 'bg-[#25F431] text-black font-extrabold'
+                          : 'bg-neutral-900 text-neutral-400 hover:text-white border border-neutral-800'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Resource List Cards */}
+              {resourcesList.length === 0 ? (
+                <div className="bg-[#060906] border border-neutral-800 rounded-2xl p-8 text-center space-y-2">
+                  <FileText className="w-8 h-8 text-neutral-500 mx-auto" />
+                  <p className="text-xs text-neutral-400 font-mono">No course resources uploaded yet.</p>
+                  <p className="text-[11px] text-neutral-500">Use the form above to attach PDFs or MP4 video masterclasses to any module.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {resourcesList
+                    .filter(r => resFilterModule === 'all' || r.moduleId === resFilterModule)
+                    .map((resItem) => {
+                      return (
+                        <div
+                          key={resItem.id}
+                          className="bg-[#060906] border border-[#25F431]/30 hover:border-[#25F431] rounded-2xl p-4 transition-all shadow-md space-y-3 flex flex-col justify-between"
+                        >
+                          <div className="space-y-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <div className={`p-2 rounded-xl ${resItem.type === 'pdf' ? 'bg-red-950 text-red-400 border border-red-800' : 'bg-blue-950 text-blue-400 border border-blue-800'}`}>
+                                  {resItem.type === 'pdf' ? <FileText className="w-4 h-4" /> : <Video className="w-4 h-4" />}
+                                </div>
+                                <div>
+                                  <h4 className="text-xs font-bold text-white font-serif line-clamp-1">{resItem.title}</h4>
+                                  <span className="text-[10px] text-neutral-400 font-mono block">
+                                    {resItem.moduleTitle || resItem.moduleId}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <span className={`px-2 py-0.5 rounded-full text-[9px] font-mono font-bold uppercase shrink-0 ${
+                                resItem.requiresVip
+                                  ? 'bg-amber-950/80 text-amber-300 border border-amber-500/50'
+                                  : 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/50'
+                              }`}>
+                                {resItem.requiresVip ? 'VIP Tier Only' : 'Free / Public'}
+                              </span>
+                            </div>
+
+                            {resItem.description && (
+                              <p className="text-[11px] text-neutral-300 line-clamp-2 italic bg-[#091109] p-2 rounded-xl border border-neutral-900">
+                                "{resItem.description}"
+                              </p>
+                            )}
+
+                            <div className="flex items-center justify-between text-[10px] text-neutral-400 font-mono pt-1">
+                              <span>Format: {resItem.type.toUpperCase()} • Size: {resItem.fileSize || '2.5 MB'}</span>
+                              <span>{resItem.uploadedAt ? new Date(resItem.uploadedAt).toLocaleDateString() : 'Active'}</span>
+                            </div>
+                          </div>
+
+                          {/* Action buttons: View, Assign to VIP Tier, Delete */}
+                          <div className="flex items-center gap-2 pt-2 border-t border-neutral-900">
+                            {/* View Button */}
+                            <button
+                              onClick={() => setSelectedResourceForPreview(resItem)}
+                              className="flex-1 py-1.5 px-3 rounded-xl bg-[#25F431]/20 hover:bg-[#25F431]/30 border border-[#25F431] text-[#25F431] font-extrabold text-[11px] flex items-center justify-center gap-1.5 transition-all"
+                            >
+                              <Eye className="w-3.5 h-3.5" /> View
+                            </button>
+
+                            {/* Assign to VIP Tier Toggle */}
+                            <button
+                              onClick={() => handleToggleResourceVipStatus(resItem)}
+                              className={`py-1.5 px-3 rounded-xl border text-[11px] font-mono font-bold flex items-center gap-1 transition-all ${
+                                resItem.requiresVip
+                                  ? 'bg-amber-950/50 border-amber-500/50 text-amber-300 hover:bg-amber-900/60'
+                                  : 'bg-neutral-900 border-neutral-700 text-neutral-300 hover:text-white'
+                              }`}
+                              title={resItem.requiresVip ? "Assigned to VIP Tier. Click to make Public/Free." : "Public preview. Click to Assign to VIP Tier."}
+                            >
+                              <Lock className="w-3 h-3 text-[#ffd700]" />
+                              {resItem.requiresVip ? 'Assign: VIP' : 'Assign: Public'}
+                            </button>
+
+                            {/* Delete Button */}
+                            <button
+                              onClick={() => handleDeleteCourseResource(resItem)}
+                              className="py-1.5 px-2.5 rounded-xl bg-red-950/50 hover:bg-red-900/80 border border-red-800 text-red-300 text-[11px] font-bold flex items-center gap-1 transition-all"
+                              title="Delete Course Resource"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* SECTION B: LESSON-BY-LESSON SPECIFIC EDITOR */}
           <div className="bg-[#091109]/85 border border-[#25F431]/30 rounded-3xl p-6 shadow-xl backdrop-blur-md space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#25F431]/20 pb-4">
               <div>
@@ -1390,6 +2003,85 @@ export const AdminPanel: React.FC = () => {
               >
                 Go to Passwords
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Resource Preview Modal (PDF / Video) */}
+      {selectedResourceForPreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="bg-[#091109] border-2 border-[#25F431]/40 rounded-3xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
+            {/* Modal Header */}
+            <div className="p-4 border-b border-[#25F431]/30 flex items-center justify-between bg-[#060906]">
+              <div className="flex items-center gap-3">
+                <div className={`p-2 rounded-xl ${selectedResourceForPreview.type === 'pdf' ? 'bg-red-950 text-red-400 border border-red-800' : 'bg-blue-950 text-blue-400 border border-blue-800'}`}>
+                  {selectedResourceForPreview.type === 'pdf' ? <FileText className="w-5 h-5" /> : <Video className="w-5 h-5" />}
+                </div>
+                <div>
+                  <h3 className="text-sm font-extrabold text-white font-serif">{selectedResourceForPreview.title}</h3>
+                  <span className="text-[10px] text-neutral-400 font-mono">
+                    {selectedResourceForPreview.moduleTitle || selectedResourceForPreview.moduleId} • {selectedResourceForPreview.fileSize || 'Attached Resource'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <span className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-bold uppercase ${
+                  selectedResourceForPreview.requiresVip ? 'bg-amber-950 text-amber-300 border border-amber-500' : 'bg-emerald-950 text-emerald-300 border border-emerald-500'
+                }`}>
+                  {selectedResourceForPreview.requiresVip ? 'VIP Tier Only' : 'Free / Public'}
+                </span>
+                <button
+                  onClick={() => setSelectedResourceForPreview(null)}
+                  className="p-2 rounded-xl bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white transition-colors text-xs font-mono font-bold"
+                >
+                  ✕ Close
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Content / Player */}
+            <div className="p-6 overflow-y-auto flex-1 flex flex-col items-center justify-center bg-black/50 space-y-4">
+              {selectedResourceForPreview.type === 'video' ? (
+                <div className="w-full space-y-3">
+                  <video
+                    src={selectedResourceForPreview.url}
+                    controls
+                    autoPlay
+                    className="w-full rounded-2xl max-h-[500px] bg-black border border-[#25F431]/30 shadow-2xl object-contain"
+                  />
+                  <p className="text-xs text-neutral-400 text-center font-mono">
+                    High-Definition Masterclass Video Stream Active
+                  </p>
+                </div>
+              ) : (
+                <div className="w-full h-[550px] space-y-3 flex flex-col">
+                  {selectedResourceForPreview.url.startsWith('data:application/pdf') || selectedResourceForPreview.url.endsWith('.pdf') ? (
+                    <iframe
+                      src={selectedResourceForPreview.url}
+                      className="w-full h-full rounded-2xl border border-[#25F431]/30 bg-white"
+                      title={selectedResourceForPreview.title}
+                    />
+                  ) : (
+                    <div className="bg-[#060906] border border-[#25F431]/30 rounded-2xl p-8 text-center space-y-4 my-auto">
+                      <FileText className="w-12 h-12 text-[#25F431] mx-auto" />
+                      <div>
+                        <h4 className="text-base font-bold text-white font-serif">{selectedResourceForPreview.title}</h4>
+                        <p className="text-xs text-neutral-400 mt-1">PDF document link or data stream is ready.</p>
+                      </div>
+                      <a
+                        href={selectedResourceForPreview.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#25F431] text-black font-extrabold text-xs hover:brightness-110 shadow-lg shadow-[#25F431]/20"
+                      >
+                        <Download className="w-4 h-4" /> View or Download Full PDF Document
+                      </a>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>

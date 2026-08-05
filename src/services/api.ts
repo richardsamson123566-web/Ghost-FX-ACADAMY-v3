@@ -1,3 +1,5 @@
+import { CourseResource } from '../types';
+
 /**
  * Ghost FX Academy - Frontend API Client
  * With automatic resilient client-side fallback for static deployments (e.g. Netlify)
@@ -524,6 +526,84 @@ export const api = {
     }
   },
 
+  async getCourseResources() {
+    try {
+      const res = await fetch(`${API_BASE}/courses/resources`, {
+        headers: getAuthHeaders(),
+      });
+      return await handleResponse<{ resources: CourseResource[] }>(res);
+    } catch (err) {
+      const db = getLocalDB();
+      return { resources: db.resources || [] };
+    }
+  },
+
+  async uploadCourseResource(data: {
+    title: string;
+    type: 'pdf' | 'video';
+    url: string;
+    moduleId: string;
+    moduleTitle?: string;
+    fileSize?: string;
+    requiresVip: boolean;
+    description?: string;
+  }) {
+    try {
+      const res = await fetch(`${API_BASE}/admin/courses/resources`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(data),
+      });
+      return await handleResponse<{ success: boolean; resource: CourseResource; message: string }>(res);
+    } catch (err) {
+      const db = getLocalDB();
+      db.resources = db.resources || [];
+      const newResource: CourseResource = {
+        id: 'res-' + Date.now(),
+        ...data,
+        uploadedAt: new Date().toISOString(),
+      };
+      db.resources.unshift(newResource);
+      saveLocalDB(db);
+      return { success: true, resource: newResource, message: 'Resource uploaded locally' };
+    }
+  },
+
+  async toggleResourceVip(resourceId: string, requiresVip: boolean) {
+    try {
+      const res = await fetch(`${API_BASE}/admin/courses/resources/${resourceId}/vip`, {
+        method: 'PATCH',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ requiresVip }),
+      });
+      return await handleResponse<{ success: boolean; resource: CourseResource; message: string }>(res);
+    } catch (err) {
+      const db = getLocalDB();
+      db.resources = db.resources || [];
+      const resItem = db.resources.find((r: any) => r.id === resourceId);
+      if (resItem) {
+        resItem.requiresVip = requiresVip;
+        saveLocalDB(db);
+      }
+      return { success: true, resource: resItem, message: 'Updated VIP status locally' };
+    }
+  },
+
+  async deleteCourseResource(resourceId: string) {
+    try {
+      const res = await fetch(`${API_BASE}/admin/courses/resources/${resourceId}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders(),
+      });
+      return await handleResponse<{ success: boolean; message: string }>(res);
+    } catch (err) {
+      const db = getLocalDB();
+      db.resources = (db.resources || []).filter((r: any) => r.id !== resourceId);
+      saveLocalDB(db);
+      return { success: true, message: 'Resource deleted locally' };
+    }
+  },
+
   async updateLesson(lessonId: string, payload: any) {
     try {
       const res = await fetch(`${API_BASE}/admin/courses/lessons/${lessonId}`, {
@@ -892,6 +972,26 @@ export const api = {
         return { user };
       }
       throw new Error('User not found');
+    }
+  },
+
+  async deleteStudent(userId: string) {
+    try {
+      const res = await fetch(`${API_BASE}/admin/students/${userId}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders(),
+      });
+      return await handleResponse<{ success: boolean; message: string }>(res);
+    } catch (err) {
+      const db = getLocalDB();
+      const userIdx = (db.users || []).findIndex((u: any) => u.id === userId);
+      if (userIdx !== -1) {
+        const deleted = db.users.splice(userIdx, 1)[0];
+        db.receipts = (db.receipts || []).filter((r: any) => r.userId !== userId && (!r.userEmail || r.userEmail.toLowerCase() !== deleted.email.toLowerCase()));
+        saveLocalDB(db);
+        return { success: true, message: `Student ${deleted.firstName} deleted locally.` };
+      }
+      throw new Error('Student not found');
     }
   },
 

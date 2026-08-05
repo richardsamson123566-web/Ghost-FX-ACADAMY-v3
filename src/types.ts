@@ -24,6 +24,8 @@ export interface User {
   completedLessons?: string[]; // array of lesson ids
   bookmarkedLessons?: string[];
   recentlyViewedLessons?: string[];
+  latestReceipt?: PaymentReceipt | null;
+  receipts?: PaymentReceipt[];
 }
 
 export interface StudentSettings {
@@ -76,6 +78,20 @@ export interface CourseModule {
   description: string;
   order: number;
   lessons: Lesson[];
+}
+
+export interface CourseResource {
+  id: string;
+  title: string;
+  type: 'pdf' | 'video';
+  url: string;
+  moduleId: string;
+  moduleTitle?: string;
+  fileSize?: string;
+  requiresVip: boolean;
+  uploadedAt: string;
+  description?: string;
+  locked?: boolean;
 }
 
 export interface Course {

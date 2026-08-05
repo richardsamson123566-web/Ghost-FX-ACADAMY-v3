@@ -223,20 +223,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ initialView, onClose, onNa
               {loading ? 'Authenticating...' : 'Sign In To Portal'} <ArrowRight className="w-4 h-4" />
             </button>
 
-            {/* Quick Master Admin Login Button */}
-            <div className="pt-2 border-t border-[#25F431]/20">
-              <button
-                type="button"
-                onClick={() => {
-                  setLoginEmail('admin@ghostfxacademy.com');
-                  setLoginPassword('AdminGhostFX2026!');
-                }}
-                className="w-full py-2 px-3 rounded-xl bg-amber-500/10 border border-amber-400/40 text-amber-300 hover:bg-amber-500/20 text-xs font-mono font-bold flex items-center justify-center gap-2 transition-colors"
-              >
-                <Shield className="w-3.5 h-3.5 text-amber-400" /> Auto-Fill Master Admin Credentials
-              </button>
-            </div>
-
             <div className="text-center pt-2 text-xs text-neutral-400">
               Don't have an account yet?{' '}
               <button

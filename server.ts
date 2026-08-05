@@ -9,6 +9,7 @@ import { createServer as createViteServer } from 'vite';
 const app = express();
 const PORT = 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'ghost_fx_academy_secret_jwt_key_2026_gold_luxury';
+const APPS_SCRIPT_WEB_APP_URL = process.env.APPS_SCRIPT_WEB_APP_URL || 'https://script.google.com/macros/s/AKfycbwKiXLtSfnfE6cgMRwWprKCIMTxtqqac2Wb3em1xbG0cJ87VdQ1SxiebJMDL1zT3iVR3A/exec';
 
 // Enable CORS and JSON parsing (10mb for receipt uploads)
 app.use((req: Request, res: Response, next: NextFunction) => {
@@ -42,6 +43,7 @@ interface DatabaseSchema {
   liveClasses: any[];
   communityPosts: any[];
   communityMessages: any[];
+  resources: any[];
 }
 
 let db: DatabaseSchema = {
@@ -53,66 +55,17 @@ let db: DatabaseSchema = {
     bankName: 'OPay',
     accountName: 'Isreal Emmanuel',
     accountNumber: '8087423429',
-    swiftCode: 'OPAYNG',
+    swiftCode: 'OPAY',
     currency: 'NGN (₦)',
     feeAmount: 42000,
     instructions: 'Please transfer 42,000 Naira (₦42,000) to the OPay account provided (Account Name: Isreal Emmanuel, Account Number: 8087423429). Include your full name or registered email as the transaction reference. Take a screenshot or download the official payment receipt and upload it below for fast verification.',
     deadlineHours: 48,
   },
-  liveClasses: [
-    {
-      id: 'lc-1',
-      title: 'Official Ghost FX Live Masterclass Cohort',
-      topic: 'Live Smart Money Concept Executions & Risk Calculations',
-      instructor: 'Lead Trader - Ghost FX',
-      startTime: new Date('2026-08-25T09:00:00Z').toISOString(),
-      durationMinutes: 90,
-      zoomUrl: 'https://zoom.us/j/98765432101?pwd=GhostFXVip2026',
-      status: 'upcoming',
-    },
-    {
-      id: 'lc-2',
-      title: 'Weekly Institutional Market Breakdown (EUR/USD & XAU/USD)',
-      topic: 'Identifying Weekly Highs/Lows and Fair Value Gaps',
-      instructor: 'Ghost FX Senior Analysts',
-      startTime: new Date('2026-08-26T14:00:00Z').toISOString(),
-      durationMinutes: 60,
-      zoomUrl: 'https://zoom.us/j/98765432102?pwd=GhostFXVip2026',
-      status: 'upcoming',
-    }
-  ],
-  announcements: [
-    {
-      id: 'ann-1',
-      title: 'Classes Start From August 25th — Ghost FX Academy VIP Cohort',
-      content: 'Welcome traders! Official live classes for Ghost FX Academy start from August 25th. Complete your payment verification to unlock the full video curriculum, PDF resources, and live Zoom trading room access.',
-      category: 'VIP Alert',
-      createdAt: new Date().toISOString(),
-      author: 'Ghost FX Master Mentor',
-      isImportant: true,
-    },
-    {
-      id: 'ann-2',
-      title: 'New SMC Order Block & Liquidity Playbook PDF Uploaded',
-      content: 'Check your downloadable resources inside Module 2. We uploaded the updated 2026 High-Probability Trade Entry Checklist.',
-      category: 'Market Update',
-      createdAt: new Date(Date.now() - 3600000 * 5).toISOString(),
-      author: 'Ghost FX Curriculum Team',
-      isImportant: false,
-    }
-  ],
-  communityPosts: [
-    {
-      id: 'cp-1',
-      authorId: 'admin-1',
-      authorName: 'Ghost FX Founder',
-      content: 'XAU/USD Liquidity Sweep at 2,410 area captured flawlessly today. 1:4 Risk-to-Reward secured. Remember: liquidity leads, structure follows.',
-      likesCount: 24,
-      commentsCount: 8,
-      createdAt: new Date(Date.now() - 3600000 * 2).toISOString(),
-    }
-  ],
+  liveClasses: [],
+  announcements: [],
+  communityPosts: [],
   communityMessages: [],
+  resources: [],
 };
 
 // Course Data (Static Seeded Catalog)
@@ -309,24 +262,19 @@ const COURSES = [
 // Load persistent DB from disk if exists
 function loadDatabase() {
   try {
-    if (fs.existsSync(DATA_FILE)) {
-      const raw = fs.readFileSync(DATA_FILE, 'utf-8');
-      const loaded = JSON.parse(raw);
-      db = { ...db, ...loaded };
-      console.log('Successfully loaded Ghost FX database state.');
-    }
+    const data = fs.readFileSync(path.join(__dirname, 'database.json'), 'utf-8');
+    return JSON.parse(data);
   } catch (err) {
-    console.error('Error loading DB file, initializing fresh store:', err);
+    return { users: [], receipts: [], analytics: {} };
   }
-  seedInitialData();
 }
 
 // Save persistent DB to disk
 function saveDatabase() {
   try {
-    fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2), 'utf-8');
+    fs.writeFileSync(path.join(__dirname, 'database.json'), JSON.stringify(db, null, 2));
   } catch (err) {
-    console.error('Error saving DB file:', err);
+    console.error('Failed to save database:', err);
   }
 }
 
@@ -621,6 +569,22 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
 
     saveDatabase();
 
+// Forward registration data to Google Apps Script / Google Sheet
+if (APPS_SCRIPT_WEB_APP_URL) {
+  fetch(APPS_SCRIPT_WEB_APP_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      event: 'USER_REGISTERED',
+      firstName: newUser.firstName,
+      lastName: newUser.lastName,
+      email: newUser.email,
+      country: newUser.country || 'Nigeria',
+      paymentStatus: newUser.paymentStatus || 'pending',
+    }),
+  }).catch((err) => console.error('Failed to log to Google Sheet:', err));
+}
+
     const token = jwt.sign({ id: newUser.id, role: newUser.role }, JWT_SECRET, { expiresIn: '7d' });
 
     res.status(201).json({
@@ -746,6 +710,63 @@ app.get('/api/payment/bank-details', (req: Request, res: Response) => {
   res.json(db.bankDetails);
 });
 
+app.post('/api/payments/upload-receipt', async (req: Request, res: Response) => {
+  try {
+    const { userId, userEmail, userName, amount, referenceNumber, receiptUrl, paymentMethod } = req.body;
+
+    const newReceipt = {
+      id: `rcpt_${Date.now()}`,
+      userId: userId || 'unknown',
+      userEmail: userEmail || 'unknown@example.com',
+      userName: userName || 'Student',
+      amount: amount || 45000,
+      referenceNumber: referenceNumber || `REF-${Date.now()}`,
+      receiptUrl: receiptUrl || '',
+      paymentMethod: paymentMethod || 'Bank Transfer',
+      status: 'pending',
+      createdAt: new Date().toISOString()
+    };
+
+    // Store in memory database array
+    if (!db.receipts) db.receipts = [];
+    db.receipts.unshift(newReceipt);
+
+    // Update user record status
+    const user = db.users.find((u: any) => u.id === userId || u.email === userEmail);
+    if (user) {
+      user.paymentStatus = 'pending';
+      user.lastReceiptId = newReceipt.id;
+    }
+
+    // Save directly to database.json on disk
+    saveDatabase();
+
+    // Push entry to Google Sheet
+    if (APPS_SCRIPT_WEB_APP_URL) {
+      fetch(APPS_SCRIPT_WEB_APP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event: 'RECEIPT_SUBMITTED',
+          firstName: userName,
+          lastName: '',
+          email: userEmail,
+          country: user?.country || 'Nigeria',
+          paymentStatus: 'pending_verification'
+        }),
+      }).catch((err) => console.error('Failed to notify Google Sheet:', err));
+    }
+
+    return res.status(201).json({
+      message: 'Receipt uploaded successfully and is pending admin verification.',
+      receipt: newReceipt
+    });
+  } catch (error) {
+    console.error('Error handling receipt upload:', error);
+    return res.status(500).json({ message: 'Failed to upload receipt.' });
+  }
+});
+
 app.post('/api/payment/upload-receipt', verifyToken, (req: AuthRequest, res: Response) => {
   try {
     const { fileName, fileType, fileSize, fileDataUrl, amount } = req.body;
@@ -839,6 +860,89 @@ app.get('/api/courses', verifyToken, (req: AuthRequest, res: Response) => {
   }));
 
   res.json({ courses: sanitizedCourses });
+});
+
+// Get Course Resources (PDFs & Videos attached to modules)
+app.get('/api/courses/resources', verifyToken, (req: AuthRequest, res: Response) => {
+  const isVip = req.user.isVip || req.user.role === 'admin';
+  if (!db.resources) db.resources = [];
+
+  const sanitizedResources = db.resources.map(r => ({
+    ...r,
+    url: (isVip || !r.requiresVip) ? r.url : '',
+    locked: r.requiresVip && !isVip,
+  }));
+
+  res.json({ resources: sanitizedResources });
+});
+
+// Admin Upload/Attach Course Resource
+app.post('/api/admin/courses/resources', verifyToken, verifyAdmin, (req: Request, res: Response) => {
+  const { title, type, url, moduleId, moduleTitle, fileSize, requiresVip, description } = req.body;
+  if (!title || !url || !type || !moduleId) {
+    return res.status(400).json({ message: 'Title, type, URL, and moduleId are required.' });
+  }
+
+  if (!db.resources) db.resources = [];
+
+  const newResource = {
+    id: 'res-' + Date.now(),
+    title,
+    type: type === 'video' ? 'video' : 'pdf',
+    url,
+    moduleId,
+    moduleTitle: moduleTitle || (
+      moduleId === 'mod-1' ? 'Module 1: Foundations of Institutional Trading' :
+      moduleId === 'mod-2' ? 'Module 2: Liquidity Engineering & Order Blocks' :
+      moduleId === 'mod-3' ? 'Module 3: Precision Entry Models & Risk Architecture' :
+      moduleId === 'mod-4' ? 'Module 4: Funded Account Mastery & Trader Psychology' : moduleId
+    ),
+    fileSize: fileSize || (type === 'pdf' ? '2.5 MB' : '25.0 MB'),
+    requiresVip: requiresVip !== undefined ? !!requiresVip : true,
+    uploadedAt: new Date().toISOString(),
+    description: description || '',
+  };
+
+  db.resources.unshift(newResource);
+  saveDatabase();
+
+  console.log(`[BACKEND AUDIT] Admin created Course Resource ID=${newResource.id} Title=${newResource.title} Module=${newResource.moduleId}`);
+  res.status(201).json({ success: true, resource: newResource, message: 'Resource uploaded and attached successfully.' });
+});
+
+// Admin Toggle Resource VIP Tier Requirement
+app.patch('/api/admin/courses/resources/:id/vip', verifyToken, verifyAdmin, (req: Request, res: Response) => {
+  const resourceId = req.params.id;
+  if (!db.resources) db.resources = [];
+  const resource = db.resources.find(r => r.id === resourceId);
+  if (!resource) {
+    return res.status(404).json({ message: 'Resource not found.' });
+  }
+
+  if (req.body.requiresVip !== undefined) {
+    resource.requiresVip = !!req.body.requiresVip;
+  } else {
+    resource.requiresVip = !resource.requiresVip;
+  }
+
+  saveDatabase();
+  console.log(`[BACKEND AUDIT] Admin updated Resource ID=${resourceId} VIP=${resource.requiresVip}`);
+  res.json({ success: true, resource, message: `Resource "${resource.title}" assigned to ${resource.requiresVip ? 'VIP Tier Only' : 'Public / Free Preview'}.` });
+});
+
+// Admin Delete Course Resource
+app.delete('/api/admin/courses/resources/:id', verifyToken, verifyAdmin, (req: Request, res: Response) => {
+  const resourceId = req.params.id;
+  if (!db.resources) db.resources = [];
+  const index = db.resources.findIndex(r => r.id === resourceId);
+  if (index === -1) {
+    return res.status(404).json({ message: 'Resource not found.' });
+  }
+
+  const deleted = db.resources.splice(index, 1)[0];
+  saveDatabase();
+  console.log(`[BACKEND AUDIT] Admin deleted Resource ID=${resourceId} Title=${deleted.title}`);
+  res.json({ success: true, message: `Resource "${deleted.title}" deleted successfully.` });
 });
 
 app.post('/api/courses/lessons/:id/complete', verifyToken, (req: AuthRequest, res: Response) => {
@@ -946,28 +1050,167 @@ app.get('/api/admin/stats', verifyToken, verifyAdmin, (req: Request, res: Respon
   });
 });
 
-app.get('/api/admin/students', verifyToken, verifyAdmin, (req: Request, res: Response) => {
+app.get('/api/admin/students', verifyToken, verifyAdmin, async (req: Request, res: Response) => {
   const query = (req.query.q as string || '').toLowerCase().trim();
+  
+  // Fetch live registered students list from Google Apps Script Web App
+  let sheetStudentsCount = 0;
+  try {
+    if (APPS_SCRIPT_WEB_APP_URL) {
+      const sheetRes = await fetch(APPS_SCRIPT_WEB_APP_URL, {
+        method: 'GET',
+        headers: { 'Accept': 'application/json' },
+        redirect: 'follow',
+      });
+
+      if (sheetRes.ok) {
+        const text = await sheetRes.text();
+        let parsedData: any = null;
+        try {
+          parsedData = JSON.parse(text);
+        } catch (e) {
+          // Response may be HTML/plain or wrapped
+        }
+
+        if (parsedData) {
+          const rawList = Array.isArray(parsedData)
+            ? parsedData
+            : (parsedData.students || parsedData.data || parsedData.rows || parsedData.users || []);
+
+          if (Array.isArray(rawList) && rawList.length > 0) {
+            rawList.forEach((item: any, idx: number) => {
+              let email = '';
+              let firstName = '';
+              let lastName = '';
+              let country = 'Nigeria';
+              let paymentStatus = 'pending';
+
+              if (Array.isArray(item)) {
+                // Row format e.g. [timestamp, fn, ln, email, country, status]
+                email = (item[3] || item[0] || '').toString().trim();
+                firstName = (item[1] || 'Student').toString().trim();
+                lastName = (item[2] || '').toString().trim();
+                country = (item[4] || 'Nigeria').toString().trim();
+                paymentStatus = (item[5] || 'pending').toString().trim();
+              } else if (typeof item === 'object' && item !== null) {
+                email = (item.email || item.Email || '').toString().trim();
+                firstName = (item.firstName || item.firstName || item.name || 'Student').toString().trim();
+                lastName = (item.lastName || item.lastName || '').toString().trim();
+                country = (item.country || item.Country || 'Nigeria').toString().trim();
+                paymentStatus = (item.paymentStatus || item.status || 'pending').toString().trim();
+              }
+
+              if (email && email.includes('@')) {
+                sheetStudentsCount++;
+                const existingIndex = db.users.findIndex(u => u.email.toLowerCase() === email.toLowerCase());
+                const isVipStatus = paymentStatus.toLowerCase() === 'approved' || paymentStatus.toLowerCase() === 'vip';
+
+                if (existingIndex === -1) {
+                  db.users.push({
+                    id: `usr-gs-${Date.now()}-${idx}`,
+                    firstName: firstName || 'Student',
+                    lastName: lastName || '',
+                    email: email.toLowerCase(),
+                    phone: '',
+                    country: country || 'Nigeria',
+                    passwordHash: '$2a$10$dummyhashforgooglesheetstudentimport2026',
+                    role: 'student',
+                    paymentStatus: isVipStatus ? 'approved' : 'pending',
+                    isVip: isVipStatus,
+                    agreedToTerms: true,
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString(),
+                    completedLessons: [],
+                    bookmarkedLessons: [],
+                    recentlyViewedLessons: [],
+                    settings: {
+                      displayName: `${firstName} ${lastName}`.trim(),
+                      country: country || 'Nigeria',
+                      theme: 'dark',
+                    }
+                  });
+                } else if (isVipStatus) {
+                  db.users[existingIndex].isVip = true;
+                  db.users[existingIndex].paymentStatus = 'approved';
+                }
+              }
+            });
+
+            if (sheetStudentsCount > 0) {
+              saveDatabase();
+            }
+          }
+        }
+      }
+    }
+  } catch (err: any) {
+    console.error('[BACKEND WARN] Optional Google Sheet sync error in /api/admin/students:', err?.message);
+  }
+
+  // Cross-collection aggregation between Users and Receipts/Payments
   const students = db.users
-    .filter(u => u.role === 'student')
+    .filter(u => u.role === 'student' || u.role !== 'admin')
     .filter(u => {
       if (!query) return true;
       const fn = (u.firstName || '').toLowerCase();
       const ln = (u.lastName || '').toLowerCase();
       const em = (u.email || '').toLowerCase();
       const ct = (u.country || '').toLowerCase();
-      return fn.includes(query) || ln.includes(query) || em.includes(query) || ct.includes(query);
+      const ps = (u.paymentStatus || '').toLowerCase();
+      return fn.includes(query) || ln.includes(query) || em.includes(query) || ct.includes(query) || ps.includes(query);
     })
-    .map(sanitizeUser);
+    .map(u => {
+      const safe = sanitizeUser(u);
+      // Join user with payment receipts
+      const userReceipts = db.receipts.filter(r => r.userId === u.id || (r.userEmail && r.userEmail.toLowerCase() === u.email.toLowerCase()));
+      const latestReceipt = userReceipts.length > 0 ? userReceipts[0] : null;
+      
+      // Auto-reconcile VIP status if approved receipt exists
+      const hasApprovedReceipt = userReceipts.some(r => r.status === 'approved');
+      if (hasApprovedReceipt && !safe.isVip) {
+        u.isVip = true;
+        u.paymentStatus = 'approved';
+        safe.isVip = true;
+        safe.paymentStatus = 'approved';
+      }
 
-  res.json({ students });
+      return {
+        ...safe,
+        receipts: userReceipts,
+        latestReceipt,
+      };
+    });
+
+  console.log(`[BACKEND AUDIT] GET /api/admin/students - HTTP 200 - Returned ${students.length} students (Sheet synced: ${sheetStudentsCount}, Query: "${query}")`);
+  res.json({ students, sheetStudentsCount });
 });
 
-app.get('/api/admin/receipts', verifyToken, verifyAdmin, (req: Request, res: Response) => {
-  res.json({ receipts: db.receipts });
+// Serve Live Admin Payments Data
+app.get('/api/admin/payments', verifyToken, (req: Request, res: Response) => {
+  try {
+    // Reload database from disk to ensure fresh receipts display
+    db = loadDatabase(); 
+    const receipts = db.receipts || [];
+    
+    // Join with user data to ensure student names match
+    const payments = receipts.map((rcpt: any) => {
+      const student = (db.users || []).find((u: any) => u.id === rcpt.userId || u.email === rcpt.userEmail);
+      return {
+        ...rcpt,
+        userName: rcpt.userName || (student ? `${student.firstName} ${student.lastName}` : 'Student'),
+        userEmail: rcpt.userEmail || student?.email || 'N/A'
+      };
+    });
+
+    return res.json({ payments, count: payments.length });
+  } catch (error) {
+    console.error('Failed to load admin payments:', error);
+    return res.status(500).json({ message: 'Error retrieving payment receipts.' });
+  }
 });
 
-app.post('/api/admin/receipts/:id/approve', verifyToken, verifyAdmin, (req: Request, res: Response) => {
+// Helper for approving payments/receipts
+const handleApprovePaymentRecord = (req: Request, res: Response) => {
   const receiptId = req.params.id;
   const receipt = db.receipts.find(r => r.id === receiptId);
   if (!receipt) {
@@ -978,7 +1221,7 @@ app.post('/api/admin/receipts/:id/approve', verifyToken, verifyAdmin, (req: Requ
   receipt.reviewedAt = new Date().toISOString();
 
   // Upgrade student user
-  const student = db.users.find(u => u.id === receipt.userId);
+  const student = db.users.find(u => u.id === receipt.userId || (u.email && u.email.toLowerCase() === receipt.userEmail?.toLowerCase()));
   if (student) {
     student.paymentStatus = 'approved';
     student.isVip = true;
@@ -993,10 +1236,11 @@ app.post('/api/admin/receipts/:id/approve', verifyToken, verifyAdmin, (req: Requ
   }
 
   saveDatabase();
+  console.log(`[BACKEND AUDIT] Approved payment ID=${receiptId} for Student=${receipt.userEmail}. VIP status granted.`);
   res.json({ success: true, message: 'Payment receipt approved. Student upgraded to VIP!' });
-});
+};
 
-app.post('/api/admin/receipts/:id/reject', verifyToken, verifyAdmin, (req: Request, res: Response) => {
+const handleRejectPaymentRecord = (req: Request, res: Response) => {
   const receiptId = req.params.id;
   const { reason } = req.body;
   const receipt = db.receipts.find(r => r.id === receiptId);
@@ -1008,7 +1252,7 @@ app.post('/api/admin/receipts/:id/reject', verifyToken, verifyAdmin, (req: Reque
   receipt.rejectionReason = reason || 'Payment could not be verified against institutional bank statement.';
   receipt.reviewedAt = new Date().toISOString();
 
-  const student = db.users.find(u => u.id === receipt.userId);
+  const student = db.users.find(u => u.id === receipt.userId || (u.email && u.email.toLowerCase() === receipt.userEmail?.toLowerCase()));
   if (student) {
     student.paymentStatus = 'rejected';
     student.updatedAt = new Date().toISOString();
@@ -1022,8 +1266,14 @@ app.post('/api/admin/receipts/:id/reject', verifyToken, verifyAdmin, (req: Reque
   }
 
   saveDatabase();
+  console.log(`[BACKEND AUDIT] Rejected payment ID=${receiptId} for Student=${receipt.userEmail}. Reason: ${receipt.rejectionReason}`);
   res.json({ success: true, message: 'Receipt status set to rejected and student notified.' });
-});
+};
+
+app.post('/api/admin/receipts/:id/approve', verifyToken, verifyAdmin, handleApprovePaymentRecord);
+app.post('/api/admin/payments/:id/approve', verifyToken, verifyAdmin, handleApprovePaymentRecord);
+app.post('/api/admin/receipts/:id/reject', verifyToken, verifyAdmin, handleRejectPaymentRecord);
+app.post('/api/admin/payments/:id/reject', verifyToken, verifyAdmin, handleRejectPaymentRecord);
 
 app.patch('/api/admin/students/:id', verifyToken, verifyAdmin, (req: Request, res: Response) => {
   const student = db.users.find(u => u.id === req.params.id);
@@ -1037,6 +1287,19 @@ app.patch('/api/admin/students/:id', verifyToken, verifyAdmin, (req: Request, re
 
   saveDatabase();
   res.json({ user: sanitizeUser(student) });
+});
+
+app.delete('/api/admin/students/:id', verifyToken, verifyAdmin, (req: Request, res: Response) => {
+  const studentId = req.params.id;
+  const index = db.users.findIndex(u => u.id === studentId);
+  if (index === -1) {
+    return res.status(404).json({ message: 'Student record not found.' });
+  }
+  const deletedUser = db.users.splice(index, 1)[0];
+  db.receipts = (db.receipts || []).filter(r => r.userId !== studentId && (!r.userEmail || r.userEmail.toLowerCase() !== deletedUser.email.toLowerCase()));
+  saveDatabase();
+  console.log(`[BACKEND AUDIT] Deleted student ID=${studentId} Email=${deletedUser.email}`);
+  res.json({ success: true, message: `Student ${deletedUser.firstName} ${deletedUser.lastName} deleted successfully.` });
 });
 
 app.post('/api/admin/announcements', verifyToken, verifyAdmin, (req: Request, res: Response) => {
