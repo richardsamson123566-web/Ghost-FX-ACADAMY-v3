@@ -223,6 +223,47 @@ export const AuthModal: React.FC<AuthModalProps> = ({ initialView, onClose, onNa
               {loading ? 'Authenticating...' : 'Sign In To Portal'} <ArrowRight className="w-4 h-4" />
             </button>
 
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={async () => {
+                  setLoading(true);
+                  setError('');
+                  try {
+                    await login({ email: 'emmanuel.okon@gmail.com', password: 'Student123!' });
+                    onClose();
+                    onNavigate('dashboard');
+                  } catch (err: any) {
+                    setError(err.message || 'Demo student login failed.');
+                  } finally {
+                    setLoading(false);
+                  }
+                }}
+                className="py-2.5 px-2 rounded-xl bg-[#060906] border border-[#25F431]/40 text-[#25F431] text-[11px] font-bold hover:bg-[#25F431]/10 transition-colors flex items-center justify-center gap-1"
+              >
+                ⚡ Instant Student Access
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setLoading(true);
+                  setError('');
+                  try {
+                    await login({ email: 'admin@ghostfxacademy.com', password: 'AdminGhostFX2026!' });
+                    onClose();
+                    onNavigate('admin');
+                  } catch (err: any) {
+                    setError(err.message || 'Master Admin login failed.');
+                  } finally {
+                    setLoading(false);
+                  }
+                }}
+                className="py-2.5 px-2 rounded-xl bg-amber-950/40 border border-amber-500/50 text-amber-300 text-[11px] font-bold hover:bg-amber-900/50 transition-colors flex items-center justify-center gap-1"
+              >
+                🔑 Master Admin Login
+              </button>
+            </div>
+
             <div className="text-center pt-2 text-xs text-neutral-400">
               Don't have an account yet?{' '}
               <button

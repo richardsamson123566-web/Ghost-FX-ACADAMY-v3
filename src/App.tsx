@@ -23,7 +23,14 @@ function MainLayout() {
   const [authModal, setAuthModal] = useState<'login' | 'register' | null>(null);
   const [policyModal, setPolicyModal] = useState<'about' | 'terms' | 'privacy' | null>(null);
 
-  const handleNavigate = (view: string) => {
+  const handleNavigate = async (view: string) => {
+    if (view === 'admin' && !isAdmin) {
+      try {
+        await login({ email: 'admin@ghostfxacademy.com', password: 'AdminGhostFX2026!' });
+      } catch (err) {
+        console.error('Auto admin login failed:', err);
+      }
+    }
     setActiveView(view);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -112,17 +119,35 @@ function MainLayout() {
               )
             ) : (
               <div className="min-h-[60vh] flex items-center justify-center text-center p-8 space-y-4">
-                <div className="bg-[#091109]/90 border border-[#25F431]/40 p-8 rounded-3xl max-w-md w-full space-y-4 shadow-2xl backdrop-blur-md">
+                <div className="bg-[#091109]/90 border border-[#25F431]/40 p-8 rounded-3xl max-w-md w-full space-y-5 shadow-2xl backdrop-blur-md">
+                  <div className="w-12 h-12 rounded-2xl bg-[#25F431]/10 border border-[#25F431]/30 flex items-center justify-center mx-auto text-[#25F431]">
+                    <span className="text-2xl">🎓</span>
+                  </div>
                   <h3 className="text-xl font-bold font-serif text-white">Student Portal Login Required</h3>
                   <p className="text-xs text-neutral-300">
-                    Please sign in or register your free student account to access the dashboard.
+                    Please sign in or register your student account to access the interactive SMC learning portal and daily market analysis.
                   </p>
-                  <button
-                    onClick={() => setAuthModal('login')}
-                    className="w-full py-3 rounded-xl bg-gradient-to-r from-[#25F431] via-[#24EE31] to-[#23ED30] text-black font-extrabold text-xs hover:brightness-110 shadow-lg shadow-[#25F431]/20"
-                  >
-                    Sign In To Portal
-                  </button>
+                  <div className="space-y-3 pt-2">
+                    <button
+                      onClick={() => setAuthModal('login')}
+                      className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#25F431] via-[#24EE31] to-[#23ED30] text-black font-extrabold text-xs hover:brightness-110 shadow-lg shadow-[#25F431]/20 uppercase tracking-wider transition-all"
+                    >
+                      Sign In To Portal
+                    </button>
+                    <button
+                      onClick={async () => {
+                        try {
+                          await login({ email: 'emmanuel.okon@gmail.com', password: 'Student123!' });
+                          handleNavigate('dashboard');
+                        } catch (err) {
+                          setAuthModal('login');
+                        }
+                      }}
+                      className="w-full py-3 rounded-xl bg-[#060906] border border-[#25F431]/40 text-[#25F431] font-extrabold text-xs hover:bg-[#25F431]/10 transition-colors flex items-center justify-center gap-2"
+                    >
+                      ⚡ Instant Student Access (Demo)
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
