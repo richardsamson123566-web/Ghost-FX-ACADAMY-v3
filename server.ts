@@ -734,8 +734,9 @@ app.get('/api/payment/bank-details', (req: Request, res: Response) => {
 
 app.post('/api/payments/upload-receipt', async (req: Request, res: Response) => {
   try {
-    const { userId, userEmail, userName, amount, referenceNumber, receiptUrl, paymentMethod } = req.body;
+    const { userId, userEmail, userName, amount, referenceNumber, receiptUrl, fileDataUrl, paymentMethod } = req.body;
 
+    const receiptLink = fileDataUrl || receiptUrl || '';
     const newReceipt = {
       id: `rcpt_${Date.now()}`,
       userId: userId || 'unknown',
@@ -743,7 +744,8 @@ app.post('/api/payments/upload-receipt', async (req: Request, res: Response) => 
       userName: userName || 'Student',
       amount: amount || 45000,
       referenceNumber: referenceNumber || `REF-${Date.now()}`,
-      receiptUrl: receiptUrl || '',
+      receiptUrl: receiptLink,
+      fileDataUrl: receiptLink,
       paymentMethod: paymentMethod || 'Bank Transfer',
       status: 'pending',
       createdAt: new Date().toISOString()
@@ -758,6 +760,8 @@ app.post('/api/payments/upload-receipt', async (req: Request, res: Response) => 
     if (user) {
       user.paymentStatus = 'pending';
       user.lastReceiptId = newReceipt.id;
+      user.receiptUrl = receiptLink;
+      user.fileDataUrl = receiptLink;
     }
 
     // Save directly to database.json on disk
@@ -771,11 +775,20 @@ app.post('/api/payments/upload-receipt', async (req: Request, res: Response) => 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           event: 'RECEIPT_SUBMITTED',
-          firstName: userName,
-          lastName: '',
-          email: userEmail,
+          name: userName || (user ? `${user.firstName} ${user.lastName}` : 'Student'),
+          studentName: userName || (user ? `${user.firstName} ${user.lastName}` : 'Student'),
+          firstName: user?.firstName || userName || 'Student',
+          lastName: user?.lastName || '',
+          email: userEmail || user?.email || '',
+          phone: user?.phone || '',
           country: user?.country || 'Nigeria',
-          paymentStatus: 'pending_verification'
+          registrationDate: user?.createdAt || new Date().toISOString(),
+          dateRegistered: user?.createdAt || new Date().toISOString(),
+          paymentStatus: 'pending_verification',
+          receiptUrl: receiptLink,
+          receiptImageUrl: receiptLink,
+          amount: newReceipt.amount,
+          submittedAt: newReceipt.createdAt
         }),
       }).catch((err) => console.error('Failed to notify Google Sheet:', err));
     }
@@ -792,10 +805,11 @@ app.post('/api/payments/upload-receipt', async (req: Request, res: Response) => 
 
 app.post('/api/payment/upload-receipt', verifyToken, (req: AuthRequest, res: Response) => {
   try {
-    const { fileName, fileType, fileSize, fileDataUrl, amount } = req.body;
+    const { fileName, fileType, fileSize, fileDataUrl, receiptUrl, amount } = req.body;
     const user = req.user;
 
-    if (!fileDataUrl || !fileName) {
+    const receiptLink = fileDataUrl || receiptUrl || '';
+    if (!receiptLink || (!fileName && !receiptUrl)) {
       return res.status(400).json({ message: 'Please select a valid receipt image or document file.' });
     }
 
@@ -809,10 +823,11 @@ app.post('/api/payment/upload-receipt', verifyToken, (req: AuthRequest, res: Res
       userId: user.id,
       userEmail: user.email,
       userName: `${user.firstName} ${user.lastName}`,
-      fileName,
+      fileName: fileName || 'payment_receipt.jpg',
       fileType: fileType || 'image/jpeg',
       fileSize: fileSize || 0,
-      fileDataUrl,
+      fileDataUrl: receiptLink,
+      receiptUrl: receiptLink,
       amount: amount || db.bankDetails.feeAmount,
       currency: db.bankDetails.currency,
       status: 'pending_approval',
@@ -823,6 +838,9 @@ app.post('/api/payment/upload-receipt', verifyToken, (req: AuthRequest, res: Res
 
     // Update student payment status
     user.paymentStatus = 'pending_approval';
+    user.lastReceiptId = receipt.id;
+    user.receiptUrl = receiptLink;
+    user.fileDataUrl = receiptLink;
     user.updatedAt = new Date().toISOString();
 
     // Student notification
@@ -854,12 +872,20 @@ app.post('/api/payment/upload-receipt', verifyToken, (req: AuthRequest, res: Res
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           event: 'RECEIPT_SUBMITTED',
+          name: `${user.firstName} ${user.lastName}`.trim(),
+          studentName: `${user.firstName} ${user.lastName}`.trim(),
           firstName: user.firstName,
           lastName: user.lastName,
           email: user.email,
+          phone: user.phone || '',
           country: user.country || 'Nigeria',
+          registrationDate: user.createdAt,
+          dateRegistered: user.createdAt,
           paymentStatus: 'pending_approval',
+          receiptUrl: receiptLink,
+          receiptImageUrl: receiptLink,
           amount: receipt.amount,
+          submittedAt: receipt.submittedAt
         }),
       }).catch((err) => console.error('Failed to notify Google Sheet of receipt submission:', err));
     }

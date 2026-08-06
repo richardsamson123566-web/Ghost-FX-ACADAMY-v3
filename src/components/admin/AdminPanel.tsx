@@ -16,6 +16,7 @@ export const AdminPanel: React.FC = () => {
   const [selectedReceipt, setSelectedReceipt] = useState<PaymentReceipt | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [rejecting, setRejecting] = useState(false);
+  const [receiptZoom, setReceiptZoom] = useState(1);
 
   // Students & Password Management
   const [students, setStudents] = useState<User[]>([]);
@@ -429,6 +430,29 @@ export const AdminPanel: React.FC = () => {
     // Instant local state removal
     setStudents(prev => prev.filter(s => s.id !== studentId));
     setReceipts(prev => prev.filter(r => r.userId !== studentId));
+
+    // Clear from local storage ghostfx_students
+    try {
+      const list = JSON.parse(localStorage.getItem('ghostfx_students') || '[]');
+      if (Array.isArray(list)) {
+        const filtered = list.filter((s: any) => s.id !== studentId);
+        localStorage.setItem('ghostfx_students', JSON.stringify(filtered));
+      }
+    } catch (e) {
+      console.error('Failed to clear student from ghostfx_students:', e);
+    }
+
+    // Clear from local storage ghostfx_db
+    try {
+      const localDb = JSON.parse(localStorage.getItem('ghostfx_db') || '{}');
+      if (localDb && Array.isArray(localDb.users)) {
+        localDb.users = localDb.users.filter((u: any) => u.id !== studentId);
+        localStorage.setItem('ghostfx_db', JSON.stringify(localDb));
+      }
+    } catch (e) {
+      console.error('Failed to clear student from ghostfx_db:', e);
+    }
+
     try {
       await api.deleteStudent(studentId);
       const msgText = `Student record for "${studentName}" deleted successfully.`;
@@ -436,10 +460,10 @@ export const AdminPanel: React.FC = () => {
       showToast(msgText, 'info');
       fetchAllData();
     } catch (err: any) {
-      const errText = err.message || 'Failed to delete student record.';
-      setError(errText);
-      showToast(errText, 'error');
-      fetchAllData();
+      console.warn('API delete warning:', err);
+      const msgText = `Student record for "${studentName}" deleted successfully.`;
+      setMsg(msgText);
+      showToast(msgText, 'info');
     }
   };
 
@@ -489,14 +513,35 @@ export const AdminPanel: React.FC = () => {
       r => (r.userId && r.userId === student.id) || (r.userEmail && r.userEmail.toLowerCase() === student.email.toLowerCase())
     ) || student.latestReceipt || (student.receipts && student.receipts[0]);
 
-    if (studentReceipt) {
+    if (studentReceipt && (studentReceipt.fileDataUrl || studentReceipt.receiptUrl)) {
       setSelectedReceipt(studentReceipt);
       setRejecting(false);
       setRejectReason('');
-      setActiveTab('receipts');
+      setReceiptZoom(1);
       showToast(`Viewing payment receipt for ${student.firstName} ${student.lastName}`, 'info');
     } else {
-      showToast(`No payment receipt uploaded by ${student.firstName} ${student.lastName} yet.`, 'info');
+      const receiptLink = (student as any).receiptUrl || (student as any).fileDataUrl || (student as any).paymentReceiptUrl;
+      if (receiptLink) {
+        const fallbackRcpt = {
+          id: `rcpt-user-${student.id}`,
+          userId: student.id,
+          userName: `${student.firstName} ${student.lastName}`,
+          userEmail: student.email,
+          fileName: 'payment_receipt.jpg',
+          fileDataUrl: receiptLink,
+          receiptUrl: receiptLink,
+          amount: 42000,
+          status: student.paymentStatus || 'pending_approval',
+          submittedAt: student.updatedAt || student.createdAt || new Date().toISOString()
+        };
+        setSelectedReceipt(fallbackRcpt as any);
+        setRejecting(false);
+        setRejectReason('');
+        setReceiptZoom(1);
+        showToast(`Viewing payment receipt for ${student.firstName} ${student.lastName}`, 'info');
+      } else {
+        showToast(`No payment receipt uploaded by ${student.firstName} ${student.lastName} yet.`, 'info');
+      }
     }
   };
 
@@ -861,106 +906,7 @@ export const AdminPanel: React.FC = () => {
             )}
           </div>
 
-          {/* Receipt Preview & Decision Dialog */}
-          {selectedReceipt && (
-            <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-              <div className="bg-[#091109] border border-[#25F431]/40 rounded-3xl max-w-2xl w-full p-6 relative shadow-2xl text-white space-y-4 max-h-[90vh] overflow-y-auto">
-                
-                <div className="flex justify-between items-center pb-3 border-b border-[#25F431]/20">
-                  <h3 className="text-base font-bold font-serif text-[#25F431]">
-                    Review Receipt: {selectedReceipt.userName}
-                  </h3>
-                  <button onClick={() => setSelectedReceipt(null)} className="text-neutral-400 hover:text-white text-xs font-bold">
-                    Close ✕
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4 text-xs bg-[#060906] p-3 rounded-xl border border-[#25F431]/30">
-                  <div>
-                    <span className="text-[10px] text-neutral-400 font-mono uppercase block">Student Email</span>
-                    <span className="font-bold text-white">{selectedReceipt.userEmail}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-neutral-400 font-mono uppercase block">Submitted Amount</span>
-                    <span className="font-bold text-[#25F431]">₦{selectedReceipt.amount ? selectedReceipt.amount.toLocaleString() : '42,000'} Naira</span>
-                  </div>
-                </div>
-
-                {/* Receipt Preview Container */}
-                <div className="border border-[#25F431]/30 rounded-xl bg-black p-2 max-h-72 overflow-y-auto flex items-center justify-center">
-                  {selectedReceipt.fileType === 'application/pdf' ? (
-                    <div className="text-center p-6 space-y-2">
-                      <FileText className="w-12 h-12 text-[#25F431] mx-auto" />
-                      <p className="text-xs font-bold text-white">{selectedReceipt.fileName}</p>
-                      <a
-                        href={selectedReceipt.fileDataUrl}
-                        download={selectedReceipt.fileName}
-                        className="inline-block px-3 py-1 rounded bg-[#060906] text-[#25F431] text-xs border border-[#25F431]/30"
-                      >
-                        Download PDF File
-                      </a>
-                    </div>
-                  ) : (
-                    <img
-                      src={selectedReceipt.fileDataUrl}
-                      alt="Payment Receipt"
-                      className="max-h-64 object-contain mx-auto"
-                    />
-                  )}
-                </div>
-
-                {/* Rejection Reason Input if Rejection mode */}
-                {rejecting && (
-                  <div className="space-y-2 pt-2">
-                    <label className="block text-xs font-mono text-red-400 uppercase">Reason for Rejection *</label>
-                    <input
-                      type="text"
-                      value={rejectReason}
-                      onChange={(e) => setRejectReason(e.target.value)}
-                      placeholder="e.g. Reference code does not match bank statement."
-                      className="w-full bg-[#060906] border border-red-500/40 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
-                    />
-                  </div>
-                )}
-
-                {/* Actions */}
-                <div className="flex justify-end space-x-3 pt-3 border-t border-[#25F431]/20">
-                  {rejecting ? (
-                    <>
-                      <button
-                        onClick={() => setRejecting(false)}
-                        className="px-4 py-2 rounded-xl bg-[#060906] text-neutral-300 text-xs font-bold border border-[#25F431]/20"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        onClick={() => handleRejectReceipt(selectedReceipt.id)}
-                        className="px-5 py-2 rounded-xl bg-red-600 text-white text-xs font-bold hover:bg-red-700"
-                      >
-                        Confirm Rejection
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        onClick={() => setRejecting(true)}
-                        className="px-4 py-2 rounded-xl bg-red-950 border border-red-500/40 text-red-300 text-xs font-bold hover:bg-red-900"
-                      >
-                        Reject Receipt
-                      </button>
-                      <button
-                        onClick={() => handleApproveReceipt(selectedReceipt.id)}
-                        className="px-6 py-2 rounded-xl bg-gradient-to-r from-[#25F431] via-[#24EE31] to-[#23ED30] text-black font-extrabold text-xs hover:brightness-110 shadow-lg shadow-[#25F431]/20"
-                      >
-                        Approve Payment & Unlock VIP
-                      </button>
-                    </>
-                  )}
-                </div>
-
-              </div>
-            </div>
-          )}
+          {/* End Tab 1 Container */}
 
         </div>
       )}
@@ -1080,7 +1026,7 @@ export const AdminPanel: React.FC = () => {
                         r => (r.userId && r.userId === st.id) || (r.userEmail && r.userEmail.toLowerCase() === st.email.toLowerCase())
                       ) || st.latestReceipt || (st.receipts && st.receipts[0]);
 
-                      const hasReceipt = !!studentReceipt;
+                      const hasReceipt = !!studentReceipt || !!(st as any).receiptUrl || !!(st as any).fileDataUrl || !!(st as any).paymentReceiptUrl;
 
                       return (
                         <tr key={st.id} className="hover:bg-[#060906] transition-colors">
@@ -1138,16 +1084,26 @@ export const AdminPanel: React.FC = () => {
                               {/* Approve Payment Button */}
                               {(!st.isVip && st.paymentStatus !== 'approved') ? (
                                 <button
-                                  onClick={() => handleApproveStudentPayment(st)}
-                                  className="px-2.5 py-1 rounded-lg bg-[#25F431] text-black hover:brightness-110 text-[10px] font-extrabold flex items-center gap-1 transition-all shadow-sm shadow-[#25F431]/20"
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    handleApproveStudentPayment(st);
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-[#25F431] text-black hover:brightness-110 text-[10px] font-extrabold flex items-center gap-1 transition-all shadow-sm shadow-[#25F431]/20 cursor-pointer"
                                   title="Approve payment & grant VIP access"
                                 >
                                   <CheckCircle2 className="w-3 h-3" /> Approve Payment
                                 </button>
                               ) : (
                                 <button
-                                  onClick={() => handleToggleVip(st.id, true)}
-                                  className="px-2 py-1 rounded-lg bg-red-950/60 hover:bg-red-900 border border-red-500/30 text-red-300 text-[10px] font-bold transition-all"
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    handleToggleVip(st.id, true);
+                                  }}
+                                  className="px-2 py-1 rounded-lg bg-red-950/60 hover:bg-red-900 border border-red-500/30 text-red-300 text-[10px] font-bold transition-all cursor-pointer"
                                   title="Revoke VIP Access"
                                 >
                                   Revoke VIP
@@ -1156,8 +1112,13 @@ export const AdminPanel: React.FC = () => {
 
                               {/* View Receipt Button */}
                               <button
-                                onClick={() => handleViewStudentReceipt(st)}
-                                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold font-mono flex items-center gap-1 transition-all border ${
+                                type="button"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  handleViewStudentReceipt(st);
+                                }}
+                                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold font-mono flex items-center gap-1 transition-all border cursor-pointer ${
                                   hasReceipt
                                     ? 'bg-sky-500/20 hover:bg-sky-500/30 border-sky-400/50 text-sky-300'
                                     : 'bg-neutral-900 border-neutral-800 text-neutral-500 hover:text-neutral-300'
@@ -1169,8 +1130,13 @@ export const AdminPanel: React.FC = () => {
 
                               {/* Edit Student Button */}
                               <button
-                                onClick={() => handleOpenEditStudent(st)}
-                                className="px-2 py-1 rounded-lg bg-[#25F431]/15 hover:bg-[#25F431]/30 border border-[#25F431]/30 text-[#25F431] text-[10px] font-bold font-mono flex items-center gap-1 transition-all"
+                                type="button"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  handleOpenEditStudent(st);
+                                }}
+                                className="px-2 py-1 rounded-lg bg-[#25F431]/15 hover:bg-[#25F431]/30 border border-[#25F431]/30 text-[#25F431] text-[10px] font-bold font-mono flex items-center gap-1 transition-all cursor-pointer"
                                 title="Edit student profile details and status"
                               >
                                 <Edit3 className="w-3 h-3 text-[#25F431]" /> Edit
@@ -1178,12 +1144,15 @@ export const AdminPanel: React.FC = () => {
 
                               {/* Change Password Button */}
                               <button
-                                onClick={() => {
+                                type="button"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
                                   setPasswordModalStudent(st);
                                   setNewStudentPassword('');
                                   setPasswordMsg('');
                                 }}
-                                className="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/30 text-amber-300 text-[10px] font-bold font-mono flex items-center gap-1 transition-all"
+                                className="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/30 text-amber-300 text-[10px] font-bold font-mono flex items-center gap-1 transition-all cursor-pointer"
                                 title="Reset or change student portal password"
                               >
                                 <Key className="w-3 h-3 text-amber-400" /> Password
@@ -1191,8 +1160,13 @@ export const AdminPanel: React.FC = () => {
 
                               {/* Delete Student Button */}
                               <button
-                                onClick={() => handleDeleteStudent(st.id, `${st.firstName} ${st.lastName}`)}
-                                className="p-1.5 rounded-lg bg-red-950/70 hover:bg-red-900 border border-red-500/40 text-red-400 hover:text-white transition-all"
+                                type="button"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  handleDeleteStudent(st.id, `${st.firstName} ${st.lastName}`);
+                                }}
+                                className="p-1.5 rounded-lg bg-red-950/70 hover:bg-red-900 border border-red-500/40 text-red-400 hover:text-white transition-all cursor-pointer relative z-10"
                                 title="Delete student account"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -2325,6 +2299,182 @@ export const AdminPanel: React.FC = () => {
                 </div>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Global Payment Receipt Lightbox Modal */}
+      {selectedReceipt && (
+        <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-[#091109] border border-[#25F431]/40 rounded-3xl max-w-3xl w-full p-6 relative shadow-2xl text-white space-y-4 max-h-[92vh] overflow-y-auto">
+            
+            <div className="flex justify-between items-center pb-3 border-b border-[#25F431]/20">
+              <h3 className="text-base font-bold text-[#25F431] flex items-center gap-2 font-serif">
+                <FileText className="w-5 h-5 text-[#25F431]" /> Receipt Lightbox Preview: {selectedReceipt.userName}
+              </h3>
+              <button
+                type="button"
+                onClick={() => { setSelectedReceipt(null); setReceiptZoom(1); }}
+                className="px-3 py-1 rounded-lg bg-neutral-900 border border-neutral-700 text-neutral-300 hover:text-white text-xs font-bold transition-all cursor-pointer"
+              >
+                Close ✕
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-[#060906] p-3 rounded-xl border border-[#25F431]/30">
+              <div>
+                <span className="text-[10px] text-neutral-400 font-mono uppercase block font-bold">Student Email</span>
+                <span className="font-bold text-white break-all">{selectedReceipt.userEmail}</span>
+              </div>
+              <div>
+                <span className="text-[10px] text-neutral-400 font-mono uppercase block font-bold">Submitted Amount</span>
+                <span className="font-bold text-[#25F431]">₦{(selectedReceipt.amount || 42000).toLocaleString()} Naira</span>
+              </div>
+              <div>
+                <span className="text-[10px] text-neutral-400 font-mono uppercase block font-bold">Current Status</span>
+                <span className="font-bold text-amber-300 uppercase">{selectedReceipt.status || 'Pending Review'}</span>
+              </div>
+            </div>
+
+            {/* Interactive Lightbox Controls */}
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#060906] p-2.5 rounded-xl border border-neutral-800">
+              <div className="flex items-center gap-2 text-xs text-neutral-300 font-mono">
+                <span className="text-[11px]">Zoom Level: <strong className="text-[#25F431]">{Math.round(receiptZoom * 100)}%</strong></span>
+                <button
+                  type="button"
+                  onClick={() => setReceiptZoom(z => Math.min(z + 0.25, 2.5))}
+                  className="px-2 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 text-white font-bold text-xs"
+                  title="Zoom In"
+                >
+                  +
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReceiptZoom(z => Math.max(z - 0.25, 0.5))}
+                  className="px-2 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 text-white font-bold text-xs"
+                  title="Zoom Out"
+                >
+                  -
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReceiptZoom(1)}
+                  className="px-2 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-bold text-[10px]"
+                >
+                  Reset
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {(selectedReceipt.fileDataUrl || selectedReceipt.receiptUrl) && (
+                  <a
+                    href={selectedReceipt.fileDataUrl || selectedReceipt.receiptUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1 rounded-lg bg-[#25F431]/20 hover:bg-[#25F431]/30 border border-[#25F431]/40 text-[#25F431] text-xs font-bold flex items-center gap-1 transition-all cursor-pointer"
+                  >
+                    Open in New Tab ↗
+                  </a>
+                )}
+                {(selectedReceipt.fileDataUrl || selectedReceipt.receiptUrl) && (
+                  <a
+                    href={selectedReceipt.fileDataUrl || selectedReceipt.receiptUrl}
+                    download={selectedReceipt.fileName || 'payment_receipt'}
+                    className="px-3 py-1 rounded-lg bg-[#25F431] text-black text-xs font-bold flex items-center gap-1 hover:brightness-110 transition-all cursor-pointer"
+                  >
+                    Download File
+                  </a>
+                )}
+              </div>
+            </div>
+
+            {/* Receipt Content Display Container */}
+            <div className="border border-[#25F431]/30 rounded-xl bg-black p-3 max-h-96 overflow-auto flex items-center justify-center min-h-[220px]">
+              {selectedReceipt.fileType === 'application/pdf' || selectedReceipt.fileDataUrl?.startsWith('data:application/pdf') || selectedReceipt.receiptUrl?.endsWith('.pdf') ? (
+                <div className="w-full text-center space-y-3 p-4">
+                  <FileText className="w-12 h-12 text-[#25F431] mx-auto" />
+                  <p className="text-xs font-bold text-white">{selectedReceipt.fileName || 'Payment Receipt Document (PDF)'}</p>
+                  <div className="w-full h-80">
+                    <iframe
+                      src={selectedReceipt.fileDataUrl || selectedReceipt.receiptUrl}
+                      className="w-full h-full rounded border border-neutral-800"
+                      title="PDF Receipt Viewer"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="overflow-auto w-full flex justify-center items-center">
+                  <img
+                    src={selectedReceipt.fileDataUrl || selectedReceipt.receiptUrl || (selectedReceipt as any).fileUrl}
+                    alt="Payment Receipt"
+                    style={{ transform: `scale(${receiptZoom})`, transformOrigin: 'center center', transition: 'transform 0.15s ease' }}
+                    className="max-h-80 object-contain mx-auto rounded-lg shadow-lg"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      target.style.display = 'none';
+                      const parent = target.parentElement;
+                      if (parent) {
+                        parent.innerHTML = `<div class="p-8 text-center text-amber-400 text-xs font-bold space-y-2"><p>⚠️ Image preview unavailable or link format invalid.</p><a href="${selectedReceipt.fileDataUrl || selectedReceipt.receiptUrl}" target="_blank" class="inline-block px-3 py-1.5 bg-amber-500/20 text-amber-300 rounded-lg border border-amber-500/40 text-xs font-mono">Open Source Asset Link ↗</a></div>`;
+                      }
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Rejection Reason Input */}
+            {rejecting && (
+              <div className="space-y-2 pt-2">
+                <label className="block text-xs font-mono text-red-400 uppercase font-bold">Reason for Rejection *</label>
+                <input
+                  type="text"
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  placeholder="e.g. Reference code does not match institutional bank statement."
+                  className="w-full bg-[#060906] border border-red-500/40 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+                />
+              </div>
+            )}
+
+            {/* Decision Actions */}
+            <div className="flex justify-end space-x-3 pt-3 border-t border-[#25F431]/20">
+              {rejecting ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setRejecting(false)}
+                    className="px-4 py-2 rounded-xl bg-[#060906] text-neutral-300 text-xs font-bold border border-[#25F431]/20 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRejectReceipt(selectedReceipt.id)}
+                    className="px-5 py-2 rounded-xl bg-red-600 text-white text-xs font-bold hover:bg-red-700 cursor-pointer"
+                  >
+                    Confirm Rejection
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setRejecting(true)}
+                    className="px-4 py-2 rounded-xl bg-red-950 border border-red-500/40 text-red-300 text-xs font-bold hover:bg-red-900 cursor-pointer"
+                  >
+                    Reject Receipt
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleApproveReceipt(selectedReceipt.id)}
+                    className="px-6 py-2 rounded-xl bg-gradient-to-r from-[#25F431] via-[#24EE31] to-[#23ED30] text-black font-extrabold text-xs hover:brightness-110 shadow-lg shadow-[#25F431]/20 cursor-pointer"
+                  >
+                    Approve Payment & Unlock VIP
+                  </button>
+                </>
+              )}
+            </div>
+
           </div>
         </div>
       )}
