@@ -18,19 +18,23 @@ import { AdminPanel } from './components/admin/AdminPanel';
 import { StudentSettings } from './components/dashboard/StudentSettings';
 
 function MainLayout() {
-  const { user, isAuthenticated, isVip, isAdmin, login } = useAuth();
+  const { user, isAuthenticated, isVip, isAdmin } = useAuth();
   const [activeView, setActiveView] = useState<string>('home');
   const [authModal, setAuthModal] = useState<'login' | 'register' | null>(null);
   const [policyModal, setPolicyModal] = useState<'about' | 'terms' | 'privacy' | null>(null);
 
-  const handleNavigate = async (view: string) => {
-    if (view === 'admin' && !isAdmin) {
-      try {
-        await login({ email: 'admin@ghostfxacademy.com', password: 'AdminGhostFX2026!' });
-      } catch (err) {
-        console.error('Auto admin login failed:', err);
+  const handleNavigate = (view: string, bypassAuthCheck: boolean = false) => {
+    if (!bypassAuthCheck) {
+      if ((view === 'dashboard' || view === 'payment' || view === 'settings') && !isAuthenticated) {
+        setAuthModal('login');
+        return;
+      }
+      if (view === 'admin' && (!isAuthenticated || !isAdmin)) {
+        setAuthModal('login');
+        return;
       }
     }
+    setAuthModal(null);
     setActiveView(view);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -108,48 +112,13 @@ function MainLayout() {
         {/* VIEW: STUDENT DASHBOARD */}
         {activeView === 'dashboard' && (
           <div>
-            {isAuthenticated ? (
-              isVip ? (
-                <PremiumDashboard />
-              ) : (
-                <LimitedDashboard
-                  onGoToPayment={() => handleNavigate('payment')}
-                  onOpenSettings={() => handleNavigate('settings')}
-                />
-              )
+            {isVip ? (
+              <PremiumDashboard />
             ) : (
-              <div className="min-h-[60vh] flex items-center justify-center text-center p-8 space-y-4">
-                <div className="bg-[#091109]/90 border border-[#25F431]/40 p-8 rounded-3xl max-w-md w-full space-y-5 shadow-2xl backdrop-blur-md">
-                  <div className="w-12 h-12 rounded-2xl bg-[#25F431]/10 border border-[#25F431]/30 flex items-center justify-center mx-auto text-[#25F431]">
-                    <span className="text-2xl">🎓</span>
-                  </div>
-                  <h3 className="text-xl font-bold font-serif text-white">Student Portal Login Required</h3>
-                  <p className="text-xs text-neutral-300">
-                    Please sign in or register your student account to access the interactive SMC learning portal and daily market analysis.
-                  </p>
-                  <div className="space-y-3 pt-2">
-                    <button
-                      onClick={() => setAuthModal('login')}
-                      className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#25F431] via-[#24EE31] to-[#23ED30] text-black font-extrabold text-xs hover:brightness-110 shadow-lg shadow-[#25F431]/20 uppercase tracking-wider transition-all"
-                    >
-                      Sign In To Portal
-                    </button>
-                    <button
-                      onClick={async () => {
-                        try {
-                          await login({ email: 'emmanuel.okon@gmail.com', password: 'Student123!' });
-                          handleNavigate('dashboard');
-                        } catch (err) {
-                          setAuthModal('login');
-                        }
-                      }}
-                      className="w-full py-3 rounded-xl bg-[#060906] border border-[#25F431]/40 text-[#25F431] font-extrabold text-xs hover:bg-[#25F431]/10 transition-colors flex items-center justify-center gap-2"
-                    >
-                      ⚡ Instant Student Access (Demo)
-                    </button>
-                  </div>
-                </div>
-              </div>
+              <LimitedDashboard
+                onGoToPayment={() => handleNavigate('payment')}
+                onOpenSettings={() => handleNavigate('settings')}
+              />
             )}
           </div>
         )}
@@ -170,35 +139,7 @@ function MainLayout() {
         {/* VIEW: ADMIN PANEL */}
         {activeView === 'admin' && (
           <div>
-            {isAdmin ? (
-              <AdminPanel />
-            ) : (
-              <div className="min-h-[60vh] flex items-center justify-center text-center p-8">
-                <div className="bg-[#091109] border border-[#25F431]/40 p-8 rounded-3xl max-w-md w-full space-y-4 shadow-2xl text-white">
-                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#25F431] to-emerald-600 p-[1px] mx-auto shadow-lg shadow-[#25F431]/20">
-                    <div className="w-full h-full bg-[#060906] rounded-[15px] flex items-center justify-center">
-                      <span className="text-xl">🔑</span>
-                    </div>
-                  </div>
-                  <h3 className="text-xl font-bold font-serif text-white">Admin Privileges Required</h3>
-                  <p className="text-xs text-neutral-300">
-                    Sign in with your master admin account (<code className="text-amber-300 font-bold">admin@ghostfxacademy.com</code>) to access the student management and receipt verification console.
-                  </p>
-                  <button
-                    onClick={async () => {
-                      try {
-                        await login({ email: 'admin@ghostfxacademy.com', password: 'AdminGhostFX2026!' });
-                      } catch (err) {
-                        setAuthModal('login');
-                      }
-                    }}
-                    className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#25F431] via-[#24EE31] to-[#23ED30] text-black font-extrabold text-xs hover:brightness-110 shadow-lg shadow-[#25F431]/20 uppercase tracking-wider transition-all"
-                  >
-                    ⚡ One-Click Master Admin Login
-                  </button>
-                </div>
-              </div>
-            )}
+            <AdminPanel />
           </div>
         )}
 

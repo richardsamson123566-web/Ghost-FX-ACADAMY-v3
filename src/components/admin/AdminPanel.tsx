@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Shield, Users, DollarSign, CheckCircle2, XCircle, Search, Eye, Megaphone, Building, RefreshCw, AlertCircle, Trash2, Edit3, Award, FileText, Download, BookOpen, Video, Plus, Upload, Key, Lock, Check, Rocket, TrendingUp, Sparkles, HelpCircle, ChevronRight } from 'lucide-react';
 import { api } from '../../services/api';
-import { PaymentReceipt, User, Announcement, Course, Lesson, CourseResource } from '../../types';
+import { PaymentReceipt, User, Announcement, Course, Lesson, CourseResource, PaymentStatus } from '../../types';
 
 export const AdminPanel: React.FC = () => {
   const { user } = useAuth();
@@ -24,6 +24,28 @@ export const AdminPanel: React.FC = () => {
   const [passwordModalStudent, setPasswordModalStudent] = useState<User | null>(null);
   const [newStudentPassword, setNewStudentPassword] = useState('');
   const [passwordMsg, setPasswordMsg] = useState('');
+
+  // Edit Student Modal State
+  const [editStudent, setEditStudent] = useState<User | null>(null);
+  const [editForm, setEditForm] = useState<{
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone: string;
+    country: string;
+    isVip: boolean;
+    paymentStatus: PaymentStatus;
+    role: 'student' | 'admin';
+  }>({
+    firstName: '',
+    lastName: '',
+    email: '',
+    phone: '',
+    country: 'Nigeria',
+    isVip: false,
+    paymentStatus: 'unpaid',
+    role: 'student',
+  });
 
   // Course & Lesson Management
   const [coursesList, setCoursesList] = useState<Course[]>([]);
@@ -102,8 +124,26 @@ export const AdminPanel: React.FC = () => {
       if (receiptsRes.status === 'fulfilled' && receiptsRes.value) {
         setReceipts(receiptsRes.value.receipts || []);
       }
-      if (studentsRes.status === 'fulfilled' && studentsRes.value) {
-        setStudents(studentsRes.value.students || []);
+      if (studentsRes.status === 'fulfilled' && studentsRes.value && Array.isArray(studentsRes.value.students) && studentsRes.value.students.length > 0) {
+        setStudents(studentsRes.value.students);
+      } else {
+        try {
+          const localStudents = JSON.parse(localStorage.getItem('ghostfx_students') || '[]');
+          const localDb = JSON.parse(localStorage.getItem('ghostfx_db') || '{}');
+          const localDbUsers = (localDb.users || []).filter((u: any) => u.role === 'student');
+          const combined = [...localStudents, ...localDbUsers];
+          const uniqueMap = new Map();
+          combined.forEach((u: any) => {
+            if (u && u.id && !uniqueMap.has(u.id)) {
+              uniqueMap.set(u.id, u);
+            }
+          });
+          setStudents(Array.from(uniqueMap.values()));
+        } catch (e) {
+          if (studentsRes.status === 'fulfilled' && studentsRes.value) {
+            setStudents(studentsRes.value.students || []);
+          }
+        }
       }
       if (bankRes.status === 'fulfilled' && bankRes.value) {
         setBankForm(bankRes.value);
@@ -127,6 +167,12 @@ export const AdminPanel: React.FC = () => {
 
   // Approve Receipt
   const handleApproveReceipt = async (receiptId: string) => {
+    // Instant local state update
+    setReceipts(prev => prev.map(r => r.id === receiptId ? { ...r, status: 'approved' } : r));
+    const target = receipts.find(r => r.id === receiptId);
+    if (target) {
+      setStudents(prev => prev.map(s => (s.id === target.userId || s.email.toLowerCase() === target.userEmail?.toLowerCase()) ? { ...s, isVip: true, paymentStatus: 'approved' } : s));
+    }
     try {
       await api.approvePayment(receiptId);
       const successMsg = 'Payment receipt approved! Student state updated to VIP in database.';
@@ -138,6 +184,7 @@ export const AdminPanel: React.FC = () => {
       const errorMsg = err.message || 'Approval failed.';
       setError(errorMsg);
       showToast(errorMsg, 'error');
+      fetchAllData();
     }
   };
 
@@ -146,6 +193,12 @@ export const AdminPanel: React.FC = () => {
     if (!rejectReason.trim()) {
       alert('Please state a reason for rejecting the payment receipt.');
       return;
+    }
+    // Instant local state update
+    setReceipts(prev => prev.map(r => r.id === receiptId ? { ...r, status: 'rejected', rejectionReason: rejectReason } : r));
+    const target = receipts.find(r => r.id === receiptId);
+    if (target) {
+      setStudents(prev => prev.map(s => (s.id === target.userId || s.email.toLowerCase() === target.userEmail?.toLowerCase()) ? { ...s, paymentStatus: 'rejected' } : s));
     }
     try {
       await api.rejectPayment(receiptId, rejectReason);
@@ -160,6 +213,7 @@ export const AdminPanel: React.FC = () => {
       const errorMsg = err.message || 'Rejection failed.';
       setError(errorMsg);
       showToast(errorMsg, 'error');
+      fetchAllData();
     }
   };
 
@@ -317,12 +371,14 @@ export const AdminPanel: React.FC = () => {
 
   // Toggle VIP or Role
   const handleToggleVip = async (studentId: string, currentVip: boolean) => {
+    const newVip = !currentVip;
+    setStudents(prev => prev.map(s => s.id === studentId ? { ...s, isVip: newVip, paymentStatus: newVip ? 'approved' : 'unpaid' } : s));
     try {
       await api.updateUserRoleOrStatus(studentId, {
-        isVip: !currentVip,
-        paymentStatus: !currentVip ? 'approved' : 'unpaid',
+        isVip: newVip,
+        paymentStatus: newVip ? 'approved' : 'unpaid',
       });
-      const msgText = `Student VIP status toggled to ${!currentVip ? 'ACTIVE VIP' : 'FREE'}.`;
+      const msgText = `Student VIP status toggled to ${newVip ? 'ACTIVE VIP' : 'FREE'}.`;
       setMsg(msgText);
       showToast(msgText, 'success');
       fetchAllData();
@@ -330,11 +386,16 @@ export const AdminPanel: React.FC = () => {
       const errText = err.message || 'Status update failed.';
       setError(errText);
       showToast(errText, 'error');
+      fetchAllData();
     }
   };
 
   // Approve student payment
   const handleApproveStudentPayment = async (student: User) => {
+    // Instant local state updates
+    setStudents(prev => prev.map(s => (s.id === student.id || s.email.toLowerCase() === student.email.toLowerCase()) ? { ...s, isVip: true, paymentStatus: 'approved' } : s));
+    setReceipts(prev => prev.map(r => (r.userId === student.id || r.userEmail?.toLowerCase() === student.email.toLowerCase()) ? { ...r, status: 'approved' } : r));
+
     const studentReceipt = receipts.find(
       r => (r.userId && r.userId === student.id) || (r.userEmail && r.userEmail.toLowerCase() === student.email.toLowerCase())
     ) || student.latestReceipt || (student.receipts && student.receipts[0]);
@@ -356,6 +417,7 @@ export const AdminPanel: React.FC = () => {
       const errText = err.message || 'Failed to approve payment.';
       setError(errText);
       showToast(errText, 'error');
+      fetchAllData();
     }
   };
 
@@ -364,6 +426,9 @@ export const AdminPanel: React.FC = () => {
     if (!window.confirm(`Are you sure you want to permanently delete student account "${studentName}"? This action cannot be undone.`)) {
       return;
     }
+    // Instant local state removal
+    setStudents(prev => prev.filter(s => s.id !== studentId));
+    setReceipts(prev => prev.filter(r => r.userId !== studentId));
     try {
       await api.deleteStudent(studentId);
       const msgText = `Student record for "${studentName}" deleted successfully.`;
@@ -374,6 +439,47 @@ export const AdminPanel: React.FC = () => {
       const errText = err.message || 'Failed to delete student record.';
       setError(errText);
       showToast(errText, 'error');
+      fetchAllData();
+    }
+  };
+
+  // Open Edit Student Modal
+  const handleOpenEditStudent = (student: User) => {
+    setEditStudent(student);
+    setEditForm({
+      firstName: student.firstName || '',
+      lastName: student.lastName || '',
+      email: student.email || '',
+      phone: student.phone || '',
+      country: student.country || 'Nigeria',
+      isVip: !!(student.isVip || student.paymentStatus === 'approved'),
+      paymentStatus: (student.paymentStatus as any) || 'unpaid',
+      role: (student.role as any) || 'student',
+    });
+  };
+
+  // Save Edit Student Profile & Status
+  const handleSaveEditStudent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editStudent) return;
+    try {
+      await api.updateUserRoleOrStatus(editStudent.id, editForm);
+      setStudents(prev => prev.map(s => s.id === editStudent.id ? {
+        ...s,
+        ...editForm,
+        settings: {
+          ...(s.settings || {}),
+          displayName: `${editForm.firstName} ${editForm.lastName}`,
+          phone: editForm.phone,
+          country: editForm.country,
+        }
+      } : s));
+      const successMsg = `Student record for ${editForm.firstName} ${editForm.lastName} updated!`;
+      showToast(successMsg, 'success');
+      setEditStudent(null);
+      fetchAllData();
+    } catch (err: any) {
+      showToast(err.message || 'Failed to update student profile.', 'error');
     }
   };
 
@@ -1061,6 +1167,15 @@ export const AdminPanel: React.FC = () => {
                                 <Eye className="w-3 h-3" /> {hasReceipt ? 'View Receipt' : 'No Receipt'}
                               </button>
 
+                              {/* Edit Student Button */}
+                              <button
+                                onClick={() => handleOpenEditStudent(st)}
+                                className="px-2 py-1 rounded-lg bg-[#25F431]/15 hover:bg-[#25F431]/30 border border-[#25F431]/30 text-[#25F431] text-[10px] font-bold font-mono flex items-center gap-1 transition-all"
+                                title="Edit student profile details and status"
+                              >
+                                <Edit3 className="w-3 h-3 text-[#25F431]" /> Edit
+                              </button>
+
                               {/* Change Password Button */}
                               <button
                                 onClick={() => {
@@ -1092,6 +1207,133 @@ export const AdminPanel: React.FC = () => {
               </div>
             );
           })()}
+
+          {/* Edit Student Profile & Status Modal */}
+          {editStudent && (
+            <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+              <div className="bg-[#091109] border-2 border-[#25F431] rounded-3xl p-6 max-w-lg w-full space-y-4 shadow-2xl shadow-[#25F431]/30 animate-in fade-in zoom-in-95">
+                <div className="flex items-center justify-between border-b border-[#25F431]/20 pb-3">
+                  <div className="flex items-center gap-2">
+                    <Edit3 className="w-5 h-5 text-[#25F431]" />
+                    <h3 className="font-bold text-white font-serif text-sm">Edit Student Profile & Status</h3>
+                  </div>
+                  <button
+                    onClick={() => setEditStudent(null)}
+                    className="text-neutral-400 hover:text-white text-xs font-bold"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <form onSubmit={handleSaveEditStudent} className="space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10px] font-mono text-neutral-400 uppercase mb-1">First Name</label>
+                      <input
+                        type="text"
+                        value={editForm.firstName}
+                        onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })}
+                        className="w-full bg-[#060906] border border-[#25F431]/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#25F431]"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-mono text-neutral-400 uppercase mb-1">Last Name</label>
+                      <input
+                        type="text"
+                        value={editForm.lastName}
+                        onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })}
+                        className="w-full bg-[#060906] border border-[#25F431]/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#25F431]"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-mono text-neutral-400 uppercase mb-1">Email Address</label>
+                    <input
+                      type="email"
+                      value={editForm.email}
+                      onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                      className="w-full bg-[#060906] border border-[#25F431]/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#25F431]"
+                      required
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10px] font-mono text-neutral-400 uppercase mb-1">Phone Number</label>
+                      <input
+                        type="text"
+                        value={editForm.phone}
+                        onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+                        className="w-full bg-[#060906] border border-[#25F431]/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#25F431]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-mono text-neutral-400 uppercase mb-1">Country</label>
+                      <input
+                        type="text"
+                        value={editForm.country}
+                        onChange={(e) => setEditForm({ ...editForm, country: e.target.value })}
+                        className="w-full bg-[#060906] border border-[#25F431]/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#25F431]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <div>
+                      <label className="block text-[10px] font-mono text-neutral-400 uppercase mb-1">Payment Status</label>
+                      <select
+                        value={editForm.paymentStatus}
+                        onChange={(e) => {
+                          const stVal = e.target.value as any;
+                          setEditForm({
+                            ...editForm,
+                            paymentStatus: stVal,
+                            isVip: stVal === 'approved' ? true : editForm.isVip,
+                          });
+                        }}
+                        className="w-full bg-[#060906] border border-[#25F431]/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#25F431] font-mono"
+                      >
+                        <option value="unpaid">Unpaid / Free Tier</option>
+                        <option value="pending">Pending Verification</option>
+                        <option value="approved">Approved (VIP)</option>
+                        <option value="rejected">Rejected</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-mono text-neutral-400 uppercase mb-1">VIP Access Tier</label>
+                      <select
+                        value={editForm.isVip ? 'true' : 'false'}
+                        onChange={(e) => setEditForm({ ...editForm, isVip: e.target.value === 'true' })}
+                        className="w-full bg-[#060906] border border-[#25F431]/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#25F431] font-mono"
+                      >
+                        <option value="false">Free Tier</option>
+                        <option value="true">Active VIP Masterclass</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-3 border-t border-[#25F431]/20">
+                    <button
+                      type="button"
+                      onClick={() => setEditStudent(null)}
+                      className="px-4 py-2 rounded-xl bg-neutral-900 text-neutral-300 border border-neutral-800 text-xs font-bold"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-5 py-2 rounded-xl bg-[#25F431] text-black font-extrabold text-xs hover:brightness-110 shadow-lg shadow-[#25F431]/20"
+                    >
+                      Save Changes
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
 
           {/* Student Password Reset Modal */}
           {passwordModalStudent && (

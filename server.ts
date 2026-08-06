@@ -259,20 +259,37 @@ const COURSES = [
   }
 ];
 
-// Load persistent DB from disk if exists
-function loadDatabase() {
-  try {
-    const data = fs.readFileSync(path.join(__dirname, 'database.json'), 'utf-8');
-    return JSON.parse(data);
-  } catch (err) {
-    return { users: [], receipts: [], analytics: {} };
+// Helper function to get valid Google Sheets Webhook URL
+function getGoogleSheetWebhookUrl(): string | null {
+  const envUrl = process.env.APPS_SCRIPT_WEB_APP_URL;
+  if (envUrl && typeof envUrl === 'string' && (envUrl.startsWith('http://') || envUrl.startsWith('https://'))) {
+    return envUrl;
   }
+  const defaultUrl = 'https://script.google.com/macros/s/AKfycbwKiXLtSfnfE6cgMRwWprKCIMTxtqqac2Wb3em1xbG0cJ87VdQ1SxiebJMDL1zT3iVR3A/exec';
+  if (defaultUrl && (defaultUrl.startsWith('http://') || defaultUrl.startsWith('https://'))) {
+    return defaultUrl;
+  }
+  return null;
+}
+
+// Load persistent DB from disk if exists
+function loadDatabase(): DatabaseSchema {
+  try {
+    const data = fs.readFileSync(path.join(process.cwd(), 'database.json'), 'utf-8');
+    const parsed = JSON.parse(data);
+    if (parsed && typeof parsed === 'object') {
+      db = { ...db, ...parsed };
+    }
+  } catch (err) {
+    // Start with default db schema if file not found
+  }
+  return db;
 }
 
 // Save persistent DB to disk
 function saveDatabase() {
   try {
-    fs.writeFileSync(path.join(__dirname, 'database.json'), JSON.stringify(db, null, 2));
+    fs.writeFileSync(path.join(process.cwd(), 'database.json'), JSON.stringify(db, null, 2));
   } catch (err) {
     console.error('Failed to save database:', err);
   }
@@ -569,21 +586,26 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
 
     saveDatabase();
 
-// Forward registration data to Google Apps Script / Google Sheet
-if (APPS_SCRIPT_WEB_APP_URL) {
-  fetch(APPS_SCRIPT_WEB_APP_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      event: 'USER_REGISTERED',
-      firstName: newUser.firstName,
-      lastName: newUser.lastName,
-      email: newUser.email,
-      country: newUser.country || 'Nigeria',
-      paymentStatus: newUser.paymentStatus || 'pending',
-    }),
-  }).catch((err) => console.error('Failed to log to Google Sheet:', err));
-}
+    // Forward registration data to Google Apps Script / Google Sheet
+    const sheetUrl = getGoogleSheetWebhookUrl();
+    if (sheetUrl) {
+      fetch(sheetUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event: 'USER_REGISTERED',
+          name: `${newUser.firstName} ${newUser.lastName}`,
+          firstName: newUser.firstName,
+          lastName: newUser.lastName,
+          email: newUser.email,
+          phone: newUser.phone || '',
+          country: newUser.country || 'Nigeria',
+          dateRegistered: newUser.createdAt,
+          createdAt: newUser.createdAt,
+          paymentStatus: newUser.paymentStatus || 'unpaid',
+        }),
+      }).catch((err) => console.error('Failed to log registration to Google Sheet:', err));
+    }
 
     const token = jwt.sign({ id: newUser.id, role: newUser.role }, JWT_SECRET, { expiresIn: '7d' });
 
@@ -742,8 +764,9 @@ app.post('/api/payments/upload-receipt', async (req: Request, res: Response) => 
     saveDatabase();
 
     // Push entry to Google Sheet
-    if (APPS_SCRIPT_WEB_APP_URL) {
-      fetch(APPS_SCRIPT_WEB_APP_URL, {
+    const rcptSheetUrl1 = getGoogleSheetWebhookUrl();
+    if (rcptSheetUrl1) {
+      fetch(rcptSheetUrl1, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -822,6 +845,24 @@ app.post('/api/payment/upload-receipt', verifyToken, (req: AuthRequest, res: Res
     });
 
     saveDatabase();
+
+    // Push notification to Google Sheet
+    const rcptSheetUrl2 = getGoogleSheetWebhookUrl();
+    if (rcptSheetUrl2) {
+      fetch(rcptSheetUrl2, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event: 'RECEIPT_SUBMITTED',
+          firstName: user.firstName,
+          lastName: user.lastName,
+          email: user.email,
+          country: user.country || 'Nigeria',
+          paymentStatus: 'pending_approval',
+          amount: receipt.amount,
+        }),
+      }).catch((err) => console.error('Failed to notify Google Sheet of receipt submission:', err));
+    }
 
     res.status(201).json({
       receipt,
@@ -1053,11 +1094,15 @@ app.get('/api/admin/stats', verifyToken, verifyAdmin, (req: Request, res: Respon
 app.get('/api/admin/students', verifyToken, verifyAdmin, async (req: Request, res: Response) => {
   const query = (req.query.q as string || '').toLowerCase().trim();
   
+  // Reload database from disk to ensure all stored student records are retrieved
+  db = loadDatabase();
+  
   // Fetch live registered students list from Google Apps Script Web App
   let sheetStudentsCount = 0;
   try {
-    if (APPS_SCRIPT_WEB_APP_URL) {
-      const sheetRes = await fetch(APPS_SCRIPT_WEB_APP_URL, {
+    const sheetUrl = getGoogleSheetWebhookUrl();
+    if (sheetUrl) {
+      const sheetRes = await fetch(sheetUrl, {
         method: 'GET',
         headers: { 'Accept': 'application/json' },
         redirect: 'follow',
@@ -1185,8 +1230,8 @@ app.get('/api/admin/students', verifyToken, verifyAdmin, async (req: Request, re
   res.json({ students, sheetStudentsCount });
 });
 
-// Serve Live Admin Payments Data
-app.get('/api/admin/payments', verifyToken, (req: Request, res: Response) => {
+// Serve Live Admin Payments & Receipts Data
+const handleGetAdminReceipts = (req: Request, res: Response) => {
   try {
     // Reload database from disk to ensure fresh receipts display
     db = loadDatabase(); 
@@ -1194,20 +1239,25 @@ app.get('/api/admin/payments', verifyToken, (req: Request, res: Response) => {
     
     // Join with user data to ensure student names match
     const payments = receipts.map((rcpt: any) => {
-      const student = (db.users || []).find((u: any) => u.id === rcpt.userId || u.email === rcpt.userEmail);
+      const student = (db.users || []).find((u: any) => u.id === rcpt.userId || (u.email && u.email.toLowerCase() === rcpt.userEmail?.toLowerCase()));
       return {
         ...rcpt,
-        userName: rcpt.userName || (student ? `${student.firstName} ${student.lastName}` : 'Student'),
-        userEmail: rcpt.userEmail || student?.email || 'N/A'
+        submittedAt: rcpt.submittedAt || rcpt.uploadedAt || rcpt.createdAt || new Date().toISOString(),
+        userName: rcpt.userName || (student ? `${student.firstName} ${student.lastName}` : rcpt.userEmail || 'Student'),
+        userEmail: rcpt.userEmail || student?.email || 'N/A',
+        amount: rcpt.amount || db.bankDetails?.feeAmount || 42000,
       };
     });
 
-    return res.json({ payments, count: payments.length });
+    return res.json({ receipts: payments, payments, count: payments.length });
   } catch (error) {
-    console.error('Failed to load admin payments:', error);
+    console.error('Failed to load admin payments/receipts:', error);
     return res.status(500).json({ message: 'Error retrieving payment receipts.' });
   }
-});
+};
+
+app.get('/api/admin/receipts', verifyToken, verifyAdmin, handleGetAdminReceipts);
+app.get('/api/admin/payments', verifyToken, verifyAdmin, handleGetAdminReceipts);
 
 // Helper for approving payments/receipts
 const handleApprovePaymentRecord = (req: Request, res: Response) => {
@@ -1279,10 +1329,20 @@ app.patch('/api/admin/students/:id', verifyToken, verifyAdmin, (req: Request, re
   const student = db.users.find(u => u.id === req.params.id);
   if (!student) return res.status(404).json({ message: 'Student not found.' });
 
-  const { isVip, paymentStatus, role } = req.body;
+  const { firstName, lastName, email, phone, country, isVip, paymentStatus, role } = req.body;
+  if (firstName) student.firstName = firstName.trim();
+  if (lastName) student.lastName = lastName.trim();
+  if (email) student.email = email.trim().toLowerCase();
+  if (phone !== undefined) student.phone = phone.trim();
+  if (country !== undefined) student.country = country.trim();
   if (typeof isVip === 'boolean') student.isVip = isVip;
   if (paymentStatus) student.paymentStatus = paymentStatus;
   if (role) student.role = role;
+  if (student.settings) {
+    student.settings.displayName = `${student.firstName} ${student.lastName}`;
+    if (phone !== undefined) student.settings.phone = student.phone;
+    if (country !== undefined) student.settings.country = student.country;
+  }
   student.updatedAt = new Date().toISOString();
 
   saveDatabase();

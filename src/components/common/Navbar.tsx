@@ -211,6 +211,16 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAuth, onNavigate, activeVi
                     </div>
                   )}
                 </div>
+
+                {/* Direct Visible Logout Button on All Pages */}
+                <button
+                  onClick={() => { logout(); onNavigate('home'); }}
+                  className="px-3.5 py-2 rounded-xl bg-red-950/70 hover:bg-red-900 border border-red-500/40 hover:border-red-400 text-red-300 font-extrabold text-xs flex items-center gap-1.5 transition-all shadow-sm"
+                  title="Sign Out / Logout"
+                >
+                  <LogOut className="w-3.5 h-3.5 text-red-400" />
+                  <span>Logout</span>
+                </button>
               </div>
             ) : (
               <div className="flex items-center space-x-3">
@@ -231,14 +241,24 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAuth, onNavigate, activeVi
           </div>
 
           {/* Mobile Menu Toggle */}
-          <div className="md:hidden flex items-center space-x-3">
+          <div className="md:hidden flex items-center space-x-2">
             {isAuthenticated && (
-              <button
-                onClick={() => onNavigate('dashboard')}
-                className="px-3 py-1.5 rounded bg-[#25F431] text-black font-bold text-xs"
-              >
-                Portal
-              </button>
+              <>
+                <button
+                  onClick={() => onNavigate('dashboard')}
+                  className="px-2.5 py-1.5 rounded bg-[#25F431] text-black font-bold text-xs"
+                >
+                  Portal
+                </button>
+                <button
+                  onClick={() => { logout(); onNavigate('home'); }}
+                  className="px-2.5 py-1.5 rounded bg-red-950 border border-red-500/50 text-red-300 font-extrabold text-xs flex items-center gap-1 shadow-sm"
+                  title="Sign Out / Logout"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Logout</span>
+                </button>
+              </>
             )}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}

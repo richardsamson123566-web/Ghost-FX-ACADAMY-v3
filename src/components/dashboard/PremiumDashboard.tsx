@@ -102,12 +102,6 @@ export const PremiumDashboard: React.FC = () => {
             >
               <SettingsIcon className="w-3.5 h-3.5 text-[#25F431]" /> Settings
             </button>
-            <button
-              onClick={logout}
-              className="px-3.5 py-1.5 rounded-xl bg-red-950/80 hover:bg-red-900 border border-red-500/50 text-red-300 font-extrabold text-xs flex items-center gap-2 transition-all shadow-md shadow-red-950/50"
-            >
-              <LogOut className="w-3.5 h-3.5" /> Sign Out / Logout
-            </button>
           </div>
         </div>
 

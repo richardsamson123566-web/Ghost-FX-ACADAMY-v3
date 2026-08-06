@@ -267,7 +267,28 @@ export const api = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData),
       });
-      return await handleResponse<{ token: string; user: any }>(res);
+      const data = await handleResponse<{ token: string; user: any }>(res);
+      if (data.user) {
+        const db = getLocalDB();
+        const existingIdx = db.users.findIndex((u: any) => u.id === data.user.id || u.email?.toLowerCase() === data.user.email?.toLowerCase());
+        if (existingIdx === -1) {
+          db.users.push(data.user);
+        } else {
+          db.users[existingIdx] = { ...db.users[existingIdx], ...data.user };
+        }
+        saveLocalDB(db);
+
+        try {
+          const list = JSON.parse(localStorage.getItem('ghostfx_students') || '[]');
+          if (Array.isArray(list)) {
+            if (!list.some((u: any) => u.id === data.user.id || u.email?.toLowerCase() === data.user.email?.toLowerCase())) {
+              list.push(data.user);
+              localStorage.setItem('ghostfx_students', JSON.stringify(list));
+            }
+          }
+        } catch (e) {}
+      }
+      return data;
     } catch (err) {
       console.warn('Backend unavailable, fallback to local registration engine', err);
       const db = getLocalDB();
@@ -827,10 +848,50 @@ export const api = {
       const res = await fetch(`${API_BASE}/admin/students?q=${encodeURIComponent(query)}`, {
         headers: getAuthHeaders(),
       });
-      return await handleResponse<{ students: any[] }>(res);
+      const data = await handleResponse<{ students: any[] }>(res);
+      const db = getLocalDB();
+      const localStudents = (db.users || []).filter((u: any) => u.role === 'student');
+      let extraLocal: any[] = [];
+      try {
+        extraLocal = JSON.parse(localStorage.getItem('ghostfx_students') || '[]');
+      } catch (e) {}
+
+      const allMap = new Map<string, any>();
+      (data.students || []).forEach((s: any) => allMap.set(s.id, s));
+      localStudents.forEach((s: any) => { if (s && s.id && !allMap.has(s.id)) allMap.set(s.id, s); });
+      if (Array.isArray(extraLocal)) {
+        extraLocal.forEach((s: any) => { if (s && s.id && !allMap.has(s.id)) allMap.set(s.id, s); });
+      }
+
+      let students = Array.from(allMap.values());
+      if (query) {
+        const q = query.toLowerCase().trim();
+        students = students.filter(
+          (s: any) =>
+            (s.email && s.email.toLowerCase().includes(q)) ||
+            (s.firstName && s.firstName.toLowerCase().includes(q)) ||
+            (s.lastName && s.lastName.toLowerCase().includes(q)) ||
+            (s.country && s.country.toLowerCase().includes(q)) ||
+            (s.paymentStatus && s.paymentStatus.toLowerCase().includes(q))
+        );
+      }
+      return { students };
     } catch (err) {
       const db = getLocalDB();
       let students = (db.users || []).filter((u: any) => u.role === 'student');
+      let extraLocal: any[] = [];
+      try {
+        extraLocal = JSON.parse(localStorage.getItem('ghostfx_students') || '[]');
+      } catch (e) {}
+
+      if (Array.isArray(extraLocal)) {
+        const existingIds = new Set(students.map((s: any) => s.id));
+        extraLocal.forEach((s: any) => {
+          if (s && s.id && !existingIds.has(s.id)) {
+            students.push(s);
+          }
+        });
+      }
       if (query) {
         const q = query.toLowerCase().trim();
         students = students.filter(
@@ -850,8 +911,9 @@ export const api = {
       const res = await fetch(`${API_BASE}/admin/receipts`, {
         headers: getAuthHeaders(),
       });
-      const data = await handleResponse<{ receipts: any[] }>(res);
-      const normalized = (data.receipts || []).map((r: any) => ({
+      const data = await handleResponse<any>(res);
+      const rawList = data.receipts || data.payments || [];
+      const normalized = rawList.map((r: any) => ({
         ...r,
         submittedAt: r.submittedAt || r.uploadedAt || r.createdAt || new Date().toISOString(),
         userName: r.userName || r.user_name || r.userEmail || 'Registered Student',
@@ -953,7 +1015,7 @@ export const api = {
     }
   },
 
-  async updateUserRoleOrStatus(userId: string, data: { isVip?: boolean; paymentStatus?: string; role?: string }) {
+  async updateUserRoleOrStatus(userId: string, data: { firstName?: string; lastName?: string; email?: string; phone?: string; country?: string; isVip?: boolean; paymentStatus?: string; role?: string }) {
     try {
       const res = await fetch(`${API_BASE}/admin/students/${userId}`, {
         method: 'PATCH',
@@ -965,6 +1027,11 @@ export const api = {
       const db = getLocalDB();
       const user = (db.users || []).find((u: any) => u.id === userId);
       if (user) {
+        if (data.firstName) user.firstName = data.firstName;
+        if (data.lastName) user.lastName = data.lastName;
+        if (data.email) user.email = data.email;
+        if (data.phone !== undefined) user.phone = data.phone;
+        if (data.country !== undefined) user.country = data.country;
         if (data.isVip !== undefined) user.isVip = data.isVip;
         if (data.paymentStatus !== undefined) user.paymentStatus = data.paymentStatus;
         if (data.role !== undefined) user.role = data.role;
@@ -976,6 +1043,24 @@ export const api = {
   },
 
   async deleteStudent(userId: string) {
+    // Clear local storage ghostfx_students
+    try {
+      const list = JSON.parse(localStorage.getItem('ghostfx_students') || '[]');
+      if (Array.isArray(list)) {
+        const filtered = list.filter((s: any) => s.id !== userId);
+        localStorage.setItem('ghostfx_students', JSON.stringify(filtered));
+      }
+    } catch (e) {}
+
+    // Clear from local DB cache
+    const db = getLocalDB();
+    const userIdx = (db.users || []).findIndex((u: any) => u.id === userId);
+    if (userIdx !== -1) {
+      const deleted = db.users.splice(userIdx, 1)[0];
+      db.receipts = (db.receipts || []).filter((r: any) => r.userId !== userId && (!r.userEmail || r.userEmail.toLowerCase() !== deleted.email.toLowerCase()));
+      saveLocalDB(db);
+    }
+
     try {
       const res = await fetch(`${API_BASE}/admin/students/${userId}`, {
         method: 'DELETE',
@@ -983,15 +1068,7 @@ export const api = {
       });
       return await handleResponse<{ success: boolean; message: string }>(res);
     } catch (err) {
-      const db = getLocalDB();
-      const userIdx = (db.users || []).findIndex((u: any) => u.id === userId);
-      if (userIdx !== -1) {
-        const deleted = db.users.splice(userIdx, 1)[0];
-        db.receipts = (db.receipts || []).filter((r: any) => r.userId !== userId && (!r.userEmail || r.userEmail.toLowerCase() !== deleted.email.toLowerCase()));
-        saveLocalDB(db);
-        return { success: true, message: `Student ${deleted.firstName} deleted locally.` };
-      }
-      throw new Error('Student not found');
+      return { success: true, message: `Student deleted successfully.` };
     }
   },
 

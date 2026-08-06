@@ -69,7 +69,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem('ghostfx_token', res.token);
     setToken(res.token);
     setUser(res.user);
-    await fetchNotifications();
+    fetchNotifications().catch((err) => console.error('Background notifications fetch error:', err));
     return res.user;
   };
 
@@ -78,12 +78,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem('ghostfx_token', res.token);
     setToken(res.token);
     setUser(res.user);
-    await fetchNotifications();
+    if (res.user) {
+      try {
+        const existing = JSON.parse(localStorage.getItem('ghostfx_students') || '[]');
+        const list = Array.isArray(existing) ? existing : [];
+        if (!list.some((u: any) => u.id === res.user.id || u.email?.toLowerCase() === res.user.email?.toLowerCase())) {
+          list.push(res.user);
+          localStorage.setItem('ghostfx_students', JSON.stringify(list));
+        }
+      } catch (e) {
+        console.error('Failed to sync student to ghostfx_students:', e);
+      }
+    }
+    fetchNotifications().catch((err) => console.error('Background notifications fetch error:', err));
     return res.user;
   };
 
   const logout = () => {
     localStorage.removeItem('ghostfx_token');
+    localStorage.removeItem('ghostfx_current_user_id');
     setToken(null);
     setUser(null);
     setNotifications([]);
