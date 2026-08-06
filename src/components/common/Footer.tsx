@@ -69,11 +69,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenModal }) => {
                   Student Dashboard
                 </button>
               </li>
-              <li>
-                <button onClick={() => onNavigate('admin')} className="hover:text-amber-300 text-amber-400/90 font-mono font-bold transition-colors flex items-center gap-1">
-                  <span>🔑</span> Master Admin Console
-                </button>
-              </li>
+
             </ul>
           </div>
 

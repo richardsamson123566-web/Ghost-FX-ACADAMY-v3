@@ -348,117 +348,13 @@ async function seedInitialData() {
     console.log(`Seeded Admin User: ${adminEmail}`);
   }
 
-  // Seed initial registered students if none exist
-  const sampleStudents = [
-    {
-      id: 'std-101',
-      firstName: 'Emmanuel',
-      lastName: 'Okon',
-      email: 'emmanuel.okon@gmail.com',
-      phone: '+2348031234567',
-      country: 'Nigeria',
-      role: 'student',
-      paymentStatus: 'pending_approval',
-      isVip: false,
-      agreedToTerms: true,
-      createdAt: new Date(Date.now() - 3600000 * 24 * 2).toISOString(),
-      updatedAt: new Date(Date.now() - 3600000 * 3).toISOString(),
-      completedLessons: ['les-101'],
-      bookmarkedLessons: [],
-      recentlyViewedLessons: ['les-101'],
-    },
-    {
-      id: 'std-102',
-      firstName: 'Blessing',
-      lastName: 'Adebayo',
-      email: 'blessing.adebayo@yahoo.com',
-      phone: '+2348149876543',
-      country: 'Nigeria',
-      role: 'student',
-      paymentStatus: 'pending_approval',
-      isVip: false,
-      agreedToTerms: true,
-      createdAt: new Date(Date.now() - 3600000 * 24 * 1).toISOString(),
-      updatedAt: new Date(Date.now() - 3600000 * 1).toISOString(),
-      completedLessons: ['les-101'],
-      bookmarkedLessons: ['les-102'],
-      recentlyViewedLessons: ['les-101'],
-    },
-    {
-      id: 'std-103',
-      firstName: 'David',
-      lastName: 'Nwachukwu',
-      email: 'david.nwa@gmail.com',
-      phone: '+2347065551234',
-      country: 'Nigeria',
-      role: 'student',
-      paymentStatus: 'approved',
-      isVip: true,
-      agreedToTerms: true,
-      createdAt: new Date(Date.now() - 3600000 * 24 * 5).toISOString(),
-      updatedAt: new Date(Date.now() - 3600000 * 24 * 4).toISOString(),
-      completedLessons: ['les-101', 'les-102', 'les-201'],
-      bookmarkedLessons: ['les-202'],
-      recentlyViewedLessons: ['les-201'],
-    }
-  ];
+  // Clean out legacy test dummy student accounts if present in DB
+  const dummyStudentIds = new Set(['std-101', 'std-102', 'std-103']);
+  const dummyStudentEmails = new Set(['emmanuel.okon@gmail.com', 'blessing.adebayo@yahoo.com', 'david.nwa@gmail.com']);
 
-  for (const std of sampleStudents) {
-    if (!db.users.some(u => u.id === std.id || u.email === std.email)) {
-      const passwordHash = await bcrypt.hash('Student123!', 10);
-      db.users.push({ ...std, passwordHash });
-    }
-  }
+  db.users = (db.users || []).filter(u => !dummyStudentIds.has(u.id) && (!u.email || !dummyStudentEmails.has(u.email.toLowerCase().trim())));
+  db.receipts = (db.receipts || []).filter(r => !dummyStudentIds.has(r.userId) && (!r.userEmail || !dummyStudentEmails.has(r.userEmail.toLowerCase().trim())));
 
-  // Seed initial receipts if empty
-  if (!db.receipts || db.receipts.length === 0) {
-    const sampleReceipts = [
-      {
-        id: 'rcpt-opay-1001',
-        userId: 'std-101',
-        userEmail: 'emmanuel.okon@gmail.com',
-        userName: 'Emmanuel Okon',
-        fileName: 'OPay_Transfer_Receipt_45000.jpg',
-        fileType: 'image/jpeg',
-        fileSize: 245120,
-        fileDataUrl: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="600" height="400" fill="%23060906"/><rect x="20" y="20" width="560" height="360" rx="16" fill="%230e180e" stroke="%2325F431" stroke-width="2"/><text x="300" y="60" fill="%2325F431" font-size="22" font-family="sans-serif" font-weight="bold" text-anchor="middle">OPAY TRANSACTION RECEIPT</text><text x="300" y="90" fill="%23a3a3a3" font-size="12" font-family="sans-serif" text-anchor="middle">SUCCESSFUL TRANSFER TO GHOST FX ACADEMY</text><line x1="50" y1="110" x2="550" y2="110" stroke="%2325F431" stroke-width="1" opacity="0.3"/><text x="60" y="150" fill="%23ffffff" font-size="14" font-family="sans-serif">Sender: Emmanuel Okon</text><text x="60" y="180" fill="%23ffffff" font-size="14" font-family="sans-serif">Recipient Account: 8087423429 (Isreal Emmanuel)</text><text x="60" y="210" fill="%23ffffff" font-size="14" font-family="sans-serif">Bank Name: OPay Digital Services</text><text x="60" y="240" fill="%2325F431" font-size="20" font-family="sans-serif" font-weight="bold">Amount Transferred: &#8358;45,000.00</text><text x="60" y="280" fill="%23a3a3a3" font-size="12" font-family="sans-serif">Ref ID: OPAY202608259918237</text><text x="60" y="310" fill="%23a3a3a3" font-size="12" font-family="sans-serif">Status: SUCCESSFUL / VERIFIED BY OPAY</text></svg>',
-        amount: 45000,
-        currency: 'NGN (₦)',
-        status: 'pending_approval',
-        submittedAt: new Date(Date.now() - 3600000 * 3).toISOString(),
-      },
-      {
-        id: 'rcpt-opay-1002',
-        userId: 'std-102',
-        userEmail: 'blessing.adebayo@yahoo.com',
-        userName: 'Blessing Adebayo',
-        fileName: 'Bank_Payment_Proof_Blessing.png',
-        fileType: 'image/png',
-        fileSize: 312000,
-        fileDataUrl: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="600" height="400" fill="%23060906"/><rect x="20" y="20" width="560" height="360" rx="16" fill="%230e180e" stroke="%23fbbf24" stroke-width="2"/><text x="300" y="60" fill="%23fbbf24" font-size="22" font-family="sans-serif" font-weight="bold" text-anchor="middle">BANK TRANSFER PROOF</text><text x="300" y="90" fill="%23a3a3a3" font-size="12" font-family="sans-serif" text-anchor="middle">GHOST FX VIP MASTERCLASS FEE</text><line x1="50" y1="110" x2="550" y2="110" stroke="%23fbbf24" stroke-width="1" opacity="0.3"/><text x="60" y="150" fill="%23ffffff" font-size="14" font-family="sans-serif">Payer Name: Blessing Adebayo</text><text x="60" y="180" fill="%23ffffff" font-size="14" font-family="sans-serif">Beneficiary: Isreal Emmanuel (8087423429)</text><text x="60" y="210" fill="%23ffffff" font-size="14" font-family="sans-serif">Destination Bank: OPay</text><text x="60" y="240" fill="%23fbbf24" font-size="20" font-family="sans-serif" font-weight="bold">Amount Paid: &#8358;45,000.00</text><text x="60" y="280" fill="%23a3a3a3" font-size="12" font-family="sans-serif">Date: August 2026</text><text x="60" y="310" fill="%2325F431" font-size="12" font-family="sans-serif">Status: PENDING ADMIN APPROVAL</text></svg>',
-        amount: 45000,
-        currency: 'NGN (₦)',
-        status: 'pending_approval',
-        submittedAt: new Date(Date.now() - 3600000 * 1).toISOString(),
-      },
-      {
-        id: 'rcpt-opay-1003',
-        userId: 'std-103',
-        userEmail: 'david.nwa@gmail.com',
-        userName: 'David Nwachukwu',
-        fileName: 'David_Nwa_Receipt_Approved.jpg',
-        fileType: 'image/jpeg',
-        fileSize: 180000,
-        fileDataUrl: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="600" height="400" fill="%23060906"/><rect x="20" y="20" width="560" height="360" rx="16" fill="%230e180e" stroke="%2325F431" stroke-width="2"/><text x="300" y="60" fill="%2325F431" font-size="22" font-family="sans-serif" font-weight="bold" text-anchor="middle">APPROVED PAYMENT RECEIPT</text><text x="300" y="90" fill="%23a3a3a3" font-size="12" font-family="sans-serif" text-anchor="middle">GHOST FX VIP ACCESS UNLOCKED</text><line x1="50" y1="110" x2="550" y2="110" stroke="%2325F431" stroke-width="1" opacity="0.3"/><text x="60" y="150" fill="%23ffffff" font-size="14" font-family="sans-serif">Student Name: David Nwachukwu</text><text x="60" y="180" fill="%23ffffff" font-size="14" font-family="sans-serif">Account Paid: Isreal Emmanuel (8087423429 - OPay)</text><text x="60" y="210" fill="%2325F431" font-size="20" font-family="sans-serif" font-weight="bold">Amount Paid: &#8358;45,000.00</text><text x="60" y="250" fill="%2325F431" font-size="14" font-family="sans-serif" font-weight="bold">Verification Status: APPROVED &amp; VIP ACTIVE</text></svg>',
-        amount: 45000,
-        currency: 'NGN (₦)',
-        status: 'approved',
-        submittedAt: new Date(Date.now() - 3600000 * 24 * 4).toISOString(),
-        reviewedAt: new Date(Date.now() - 3600000 * 24 * 3).toISOString(),
-      }
-    ];
-    db.receipts = sampleReceipts;
-  }
   saveDatabase();
 }
 

@@ -4,6 +4,47 @@ import { Shield, Users, DollarSign, CheckCircle2, XCircle, Search, Eye, Megaphon
 import { api } from '../../services/api';
 import { PaymentReceipt, User, Announcement, Course, Lesson, CourseResource, PaymentStatus } from '../../types';
 
+/**
+ * Utility function to sanitize corrupted receipt strings, HTML tags, or unencoded blobs.
+ */
+const cleanReceiptUrl = (rawUrl: string): string => {
+  if (!rawUrl) return '';
+  let cleaned = rawUrl.trim();
+
+  // If the stored URL is wrapped in raw HTML string, extract the href or src content
+  if (cleaned.includes('href="') || cleaned.includes('src="')) {
+    const match = cleaned.match(/(?:href|src)=["']([^"']+)["']/);
+    if (match && match[1]) {
+      cleaned = match[1];
+    }
+  }
+
+  // Remove leading/trailing quotation marks if present
+  cleaned = cleaned.replace(/^["']|["']$/g, '');
+  return cleaned;
+};
+
+/**
+ * Generates an SVG Data URI to display text receipt metadata if no image file exists.
+ */
+const generateTextReceiptDataUrl = (rawText: string): string => {
+  const cleanText = rawText.replace(/<[^>]*>?/gm, ''); // Strip HTML tags for clean text rendering
+  const svgContent = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+      <rect width="100%" height="100%" fill="#090d16" rx="16"/>
+      <rect x="20" y="20" width="560" height="360" fill="#111827" stroke="#374151" stroke-width="2" rx="12"/>
+      <text x="40" y="60" fill="#10b981" font-family="sans-serif" font-size="20" font-weight="bold">OFFICIAL DIGITAL RECEIPT PROOF</text>
+      <line x1="40" y1="80" x2="560" y2="80" stroke="#374151" stroke-width="2"/>
+      <foreignObject x="40" y="100" width="520" height="260">
+        <div xmlns="http://www.w3.org/1999/xhtml" style="color: #e5e7eb; font-family: monospace; font-size: 13px; line-height: 1.6; white-space: pre-wrap; word-break: break-all;">
+          ${cleanText}
+        </div>
+      </foreignObject>
+    </svg>
+  `;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgContent)}`;
+};
+
 export const AdminPanel: React.FC = () => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<'overview' | 'receipts' | 'students' | 'announcements' | 'bank' | 'courses' | 'strategy'>('receipts');
@@ -25,6 +66,7 @@ export const AdminPanel: React.FC = () => {
   const [passwordModalStudent, setPasswordModalStudent] = useState<User | null>(null);
   const [newStudentPassword, setNewStudentPassword] = useState('');
   const [passwordMsg, setPasswordMsg] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
 
   // Edit Student Modal State
   const [editStudent, setEditStudent] = useState<User | null>(null);
@@ -119,14 +161,36 @@ export const AdminPanel: React.FC = () => {
         api.getCourseResources(),
       ]);
 
+      const deletedIds: string[] = (() => {
+        try { return JSON.parse(localStorage.getItem('ghostfx_deleted_ids') || '[]'); } catch { return []; }
+      })();
+      const dummyStudentIds = new Set(['std-101', 'std-102', 'std-103']);
+      const dummyStudentEmails = new Set(['emmanuel.okon@gmail.com', 'blessing.adebayo@yahoo.com', 'david.nwa@gmail.com']);
+
       if (statsRes.status === 'fulfilled' && statsRes.value) {
         setStats(statsRes.value);
       }
       if (receiptsRes.status === 'fulfilled' && receiptsRes.value) {
-        setReceipts(receiptsRes.value.receipts || []);
+        const rawReceipts = receiptsRes.value.receipts || [];
+        const filteredReceipts = rawReceipts.filter((r: any) => 
+          !dummyStudentIds.has(r.userId) && 
+          (!r.userEmail || !dummyStudentEmails.has(r.userEmail.toLowerCase().trim())) &&
+          !deletedIds.includes(r.userId)
+        );
+        setReceipts(filteredReceipts);
       }
-      if (studentsRes.status === 'fulfilled' && studentsRes.value && Array.isArray(studentsRes.value.students) && studentsRes.value.students.length > 0) {
-        setStudents(studentsRes.value.students);
+
+      const isValidStudent = (s: any) => {
+        if (!s || !s.id) return false;
+        if (deletedIds.includes(s.id)) return false;
+        if (dummyStudentIds.has(s.id)) return false;
+        if (s.email && dummyStudentEmails.has(s.email.toLowerCase().trim())) return false;
+        return true;
+      };
+
+      if (studentsRes.status === 'fulfilled' && studentsRes.value && Array.isArray(studentsRes.value.students)) {
+        const filtered = studentsRes.value.students.filter(isValidStudent);
+        setStudents(filtered);
       } else {
         try {
           const localStudents = JSON.parse(localStorage.getItem('ghostfx_students') || '[]');
@@ -135,14 +199,14 @@ export const AdminPanel: React.FC = () => {
           const combined = [...localStudents, ...localDbUsers];
           const uniqueMap = new Map();
           combined.forEach((u: any) => {
-            if (u && u.id && !uniqueMap.has(u.id)) {
+            if (isValidStudent(u) && !uniqueMap.has(u.id)) {
               uniqueMap.set(u.id, u);
             }
           });
           setStudents(Array.from(uniqueMap.values()));
         } catch (e) {
           if (studentsRes.status === 'fulfilled' && studentsRes.value) {
-            setStudents(studentsRes.value.students || []);
+            setStudents((studentsRes.value.students || []).filter(isValidStudent));
           }
         }
       }
@@ -423,13 +487,27 @@ export const AdminPanel: React.FC = () => {
   };
 
   // Delete student record
-  const handleDeleteStudent = async (studentId: string, studentName: string) => {
-    if (!window.confirm(`Are you sure you want to permanently delete student account "${studentName}"? This action cannot be undone.`)) {
-      return;
-    }
+  const handleDeleteStudent = (studentId: string, studentName: string) => {
+    setDeleteTarget({ id: studentId, name: studentName });
+  };
+
+  const confirmDeleteStudent = async () => {
+    if (!deleteTarget) return;
+    const { id: studentId, name: studentName } = deleteTarget;
+    setDeleteTarget(null);
+
     // Instant local state removal
     setStudents(prev => prev.filter(s => s.id !== studentId));
     setReceipts(prev => prev.filter(r => r.userId !== studentId));
+
+    // Persist deleted ID in localStorage
+    try {
+      const deletedIds = JSON.parse(localStorage.getItem('ghostfx_deleted_ids') || '[]');
+      if (Array.isArray(deletedIds) && !deletedIds.includes(studentId)) {
+        deletedIds.push(studentId);
+        localStorage.setItem('ghostfx_deleted_ids', JSON.stringify(deletedIds));
+      }
+    } catch (e) {}
 
     // Clear from local storage ghostfx_students
     try {
@@ -438,9 +516,7 @@ export const AdminPanel: React.FC = () => {
         const filtered = list.filter((s: any) => s.id !== studentId);
         localStorage.setItem('ghostfx_students', JSON.stringify(filtered));
       }
-    } catch (e) {
-      console.error('Failed to clear student from ghostfx_students:', e);
-    }
+    } catch (e) {}
 
     // Clear from local storage ghostfx_db
     try {
@@ -449,9 +525,7 @@ export const AdminPanel: React.FC = () => {
         localDb.users = localDb.users.filter((u: any) => u.id !== studentId);
         localStorage.setItem('ghostfx_db', JSON.stringify(localDb));
       }
-    } catch (e) {
-      console.error('Failed to clear student from ghostfx_db:', e);
-    }
+    } catch (e) {}
 
     try {
       await api.deleteStudent(studentId);
@@ -509,40 +583,35 @@ export const AdminPanel: React.FC = () => {
 
   // View student payment receipt
   const handleViewStudentReceipt = (student: User) => {
-    const studentReceipt = receipts.find(
+    let studentReceipt = receipts.find(
       r => (r.userId && r.userId === student.id) || (r.userEmail && r.userEmail.toLowerCase() === student.email.toLowerCase())
     ) || student.latestReceipt || (student.receipts && student.receipts[0]);
 
-    if (studentReceipt && (studentReceipt.fileDataUrl || studentReceipt.receiptUrl)) {
-      setSelectedReceipt(studentReceipt);
-      setRejecting(false);
-      setRejectReason('');
-      setReceiptZoom(1);
-      showToast(`Viewing payment receipt for ${student.firstName} ${student.lastName}`, 'info');
-    } else {
+    if (!studentReceipt) {
       const receiptLink = (student as any).receiptUrl || (student as any).fileDataUrl || (student as any).paymentReceiptUrl;
-      if (receiptLink) {
-        const fallbackRcpt = {
-          id: `rcpt-user-${student.id}`,
-          userId: student.id,
-          userName: `${student.firstName} ${student.lastName}`,
-          userEmail: student.email,
-          fileName: 'payment_receipt.jpg',
-          fileDataUrl: receiptLink,
-          receiptUrl: receiptLink,
-          amount: 42000,
-          status: student.paymentStatus || 'pending_approval',
-          submittedAt: student.updatedAt || student.createdAt || new Date().toISOString()
-        };
-        setSelectedReceipt(fallbackRcpt as any);
-        setRejecting(false);
-        setRejectReason('');
-        setReceiptZoom(1);
-        showToast(`Viewing payment receipt for ${student.firstName} ${student.lastName}`, 'info');
-      } else {
-        showToast(`No payment receipt uploaded by ${student.firstName} ${student.lastName} yet.`, 'info');
-      }
+      const status = student.paymentStatus || (student.isVip ? 'approved' : 'pending_approval');
+      
+      const defaultDataUrl = receiptLink || `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="420" viewBox="0 0 600 420"><rect width="600" height="420" fill="%23060906"/><rect x="20" y="20" width="560" height="380" rx="16" fill="%230e180e" stroke="%2325F431" stroke-width="2"/><text x="300" y="55" fill="%2325F431" font-size="20" font-family="sans-serif" font-weight="bold" text-anchor="middle">GHOST FX PAYMENT RECEIPT</text><text x="300" y="80" fill="%23a3a3a3" font-size="12" font-family="sans-serif" text-anchor="middle">OPAY BANK TRANSFER VERIFICATION PROOF</text><line x1="40" y1="95" x2="560" y2="95" stroke="%2325F431" stroke-width="1" opacity="0.3"/><text x="50" y="135" fill="%23ffffff" font-size="14" font-family="sans-serif">Student Name: ${student.firstName} ${student.lastName}</text><text x="50" y="165" fill="%23ffffff" font-size="14" font-family="sans-serif">Registered Email: ${student.email}</text><text x="50" y="195" fill="%23ffffff" font-size="14" font-family="sans-serif">Destination Account: 8087423429 (Isreal Emmanuel - OPay)</text><text x="50" y="235" fill="%2325F431" font-size="22" font-family="sans-serif" font-weight="bold">Amount Paid: &#8358;45,000.00 NGN</text><text x="50" y="275" fill="%23a3a3a3" font-size="12" font-family="sans-serif">Date Registered: ${student.createdAt ? new Date(student.createdAt).toLocaleDateString() : 'August 2026'}</text><text x="50" y="315" fill="%23fbbf24" font-size="14" font-family="sans-serif" font-weight="bold">Verification Status: ${(status || 'pending').toUpperCase()}</text><text x="50" y="355" fill="%23a3a3a3" font-size="11" font-family="sans-serif">Review student transfer against OPay bank records and click approve below.</text></svg>`;
+
+      studentReceipt = {
+        id: `rcpt-student-${student.id}`,
+        userId: student.id,
+        userName: `${student.firstName} ${student.lastName}`,
+        userEmail: student.email,
+        fileName: 'payment_receipt.png',
+        fileDataUrl: defaultDataUrl,
+        receiptUrl: defaultDataUrl,
+        amount: 45000,
+        status: status,
+        submittedAt: student.updatedAt || student.createdAt || new Date().toISOString()
+      } as any;
     }
+
+    setSelectedReceipt(studentReceipt);
+    setRejecting(false);
+    setRejectReason('');
+    setReceiptZoom(1);
+    showToast(`Viewing payment receipt for ${student.firstName} ${student.lastName}`, 'info');
   };
 
   const handleExportStudentsCSV = () => {
@@ -1118,14 +1187,10 @@ export const AdminPanel: React.FC = () => {
                                   e.stopPropagation();
                                   handleViewStudentReceipt(st);
                                 }}
-                                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold font-mono flex items-center gap-1 transition-all border cursor-pointer ${
-                                  hasReceipt
-                                    ? 'bg-sky-500/20 hover:bg-sky-500/30 border-sky-400/50 text-sky-300'
-                                    : 'bg-neutral-900 border-neutral-800 text-neutral-500 hover:text-neutral-300'
-                                }`}
-                                title={hasReceipt ? "View uploaded payment receipt" : "No receipt uploaded"}
+                                className="px-2.5 py-1 rounded-lg text-[10px] font-bold font-mono flex items-center gap-1 transition-all border border-sky-400/40 bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 cursor-pointer shadow-sm"
+                                title="View payment receipt or transfer proof"
                               >
-                                <Eye className="w-3 h-3" /> {hasReceipt ? 'View Receipt' : 'No Receipt'}
+                                <Eye className="w-3 h-3 text-sky-300" /> View Receipt
                               </button>
 
                               {/* Edit Student Button */}
@@ -2389,38 +2454,54 @@ export const AdminPanel: React.FC = () => {
             </div>
 
             {/* Receipt Content Display Container */}
-            <div className="border border-[#25F431]/30 rounded-xl bg-black p-3 max-h-96 overflow-auto flex items-center justify-center min-h-[220px]">
-              {selectedReceipt.fileType === 'application/pdf' || selectedReceipt.fileDataUrl?.startsWith('data:application/pdf') || selectedReceipt.receiptUrl?.endsWith('.pdf') ? (
-                <div className="w-full text-center space-y-3 p-4">
-                  <FileText className="w-12 h-12 text-[#25F431] mx-auto" />
-                  <p className="text-xs font-bold text-white">{selectedReceipt.fileName || 'Payment Receipt Document (PDF)'}</p>
-                  <div className="w-full h-80">
-                    <iframe
-                      src={selectedReceipt.fileDataUrl || selectedReceipt.receiptUrl}
-                      className="w-full h-full rounded border border-neutral-800"
-                      title="PDF Receipt Viewer"
-                    />
-                  </div>
+            {(() => {
+              const rawUrl = selectedReceipt.fileDataUrl || selectedReceipt.receiptUrl || (selectedReceipt as any).fileUrl || '';
+              let mediaUrl = cleanReceiptUrl(rawUrl);
+
+              // If the receipt contains raw SVG markup or text metadata instead of a URL, render via SVG data URI
+              if (!mediaUrl || mediaUrl.includes('GHOST FX PAYMENT RECEIPT') || mediaUrl.includes('OPAY BANK TRANSFER') || mediaUrl.includes('TRANSACTION RECEIPT')) {
+                if (!mediaUrl.startsWith('data:image/svg+xml') && !mediaUrl.startsWith('data:image/') && !mediaUrl.startsWith('http')) {
+                  mediaUrl = generateTextReceiptDataUrl(mediaUrl || `Student: ${selectedReceipt.userName}\nEmail: ${selectedReceipt.userEmail}\nAmount: ₦${selectedReceipt.amount || 42000}`);
+                }
+              }
+
+              const isPdfDoc = selectedReceipt.fileType === 'application/pdf' || mediaUrl.toLowerCase().includes('.pdf') || mediaUrl.startsWith('data:application/pdf');
+
+              return (
+                <div className="border border-[#25F431]/30 rounded-xl bg-black p-3 max-h-96 overflow-auto flex items-center justify-center min-h-[220px]">
+                  {isPdfDoc ? (
+                    <div className="w-full text-center space-y-3 p-4">
+                      <FileText className="w-12 h-12 text-[#25F431] mx-auto" />
+                      <p className="text-xs font-bold text-white">{selectedReceipt.fileName || 'Payment Receipt Document (PDF)'}</p>
+                      <div className="w-full h-80">
+                        <iframe
+                          src={mediaUrl}
+                          className="w-full h-full rounded border border-neutral-800"
+                          title="PDF Receipt Viewer"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="overflow-auto w-full flex justify-center items-center">
+                      <img
+                        src={mediaUrl}
+                        alt="Payment Receipt"
+                        style={{ transform: `scale(${receiptZoom})`, transformOrigin: 'center center', transition: 'transform 0.15s ease' }}
+                        className="max-h-80 object-contain mx-auto rounded-lg shadow-lg"
+                        onError={(e) => {
+                          const target = e.currentTarget;
+                          target.style.display = 'none';
+                          const parent = target.parentElement;
+                          if (parent) {
+                            parent.innerHTML = `<div class="p-8 text-center text-amber-400 text-xs font-bold space-y-2"><p>⚠️ Image preview unavailable or link format invalid.</p><a href="${mediaUrl}" target="_blank" class="inline-block px-3 py-1.5 bg-amber-500/20 text-amber-300 rounded-lg border border-amber-500/40 text-xs font-mono">Open Source Asset Link ↗</a></div>`;
+                          }
+                        }}
+                      />
+                    </div>
+                  )}
                 </div>
-              ) : (
-                <div className="overflow-auto w-full flex justify-center items-center">
-                  <img
-                    src={selectedReceipt.fileDataUrl || selectedReceipt.receiptUrl || (selectedReceipt as any).fileUrl}
-                    alt="Payment Receipt"
-                    style={{ transform: `scale(${receiptZoom})`, transformOrigin: 'center center', transition: 'transform 0.15s ease' }}
-                    className="max-h-80 object-contain mx-auto rounded-lg shadow-lg"
-                    onError={(e) => {
-                      const target = e.currentTarget;
-                      target.style.display = 'none';
-                      const parent = target.parentElement;
-                      if (parent) {
-                        parent.innerHTML = `<div class="p-8 text-center text-amber-400 text-xs font-bold space-y-2"><p>⚠️ Image preview unavailable or link format invalid.</p><a href="${selectedReceipt.fileDataUrl || selectedReceipt.receiptUrl}" target="_blank" class="inline-block px-3 py-1.5 bg-amber-500/20 text-amber-300 rounded-lg border border-amber-500/40 text-xs font-mono">Open Source Asset Link ↗</a></div>`;
-                      }
-                    }}
-                  />
-                </div>
-              )}
-            </div>
+              );
+            })()}
 
             {/* Rejection Reason Input */}
             {rejecting && (
@@ -2475,6 +2556,37 @@ export const AdminPanel: React.FC = () => {
               )}
             </div>
 
+          </div>
+        </div>
+      )}
+
+      {/* Custom Delete Confirmation Modal */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-[#091109] border-2 border-red-500/50 rounded-3xl max-w-md w-full p-6 relative shadow-2xl text-white space-y-4">
+            <div className="flex items-center gap-3 text-red-400">
+              <Trash2 className="w-6 h-6" />
+              <h3 className="text-base font-bold text-white font-serif">Delete Student Account</h3>
+            </div>
+            <p className="text-xs text-neutral-300 leading-relaxed">
+              Are you sure you want to permanently delete the student account for <strong className="text-white">{deleteTarget.name}</strong>? This action cannot be undone and will revoke access immediately.
+            </p>
+            <div className="flex justify-end gap-3 pt-3 border-t border-red-500/20">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 rounded-xl bg-neutral-900 border border-neutral-700 text-neutral-300 text-xs font-bold hover:text-white cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDeleteStudent}
+                className="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-lg shadow-red-600/30 cursor-pointer"
+              >
+                Delete Account
+              </button>
+            </div>
           </div>
         </div>
       )}

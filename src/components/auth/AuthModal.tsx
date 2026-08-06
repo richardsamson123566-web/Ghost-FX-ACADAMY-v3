@@ -36,15 +36,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({ initialView, onClose, onNa
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     setError('');
-    if (!loginEmail || !loginPassword) {
+    const trimmedEmail = loginEmail.trim().toLowerCase();
+    const trimmedPassword = loginPassword.trim();
+
+    if (!trimmedEmail || !trimmedPassword) {
       setError('Please provide your email address and password.');
       return;
     }
 
     setLoading(true);
     try {
-      const loggedUser = await login({ email: loginEmail, password: loginPassword });
+      const loggedUser = await login({ email: trimmedEmail, password: trimmedPassword });
       onClose();
       const targetView = (loggedUser && loggedUser.role === 'admin') ? 'admin' : 'dashboard';
       onNavigate(targetView, true);
@@ -57,9 +61,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ initialView, onClose, onNa
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     setError('');
 
-    if (!firstName || !lastName || !regEmail || !regPassword) {
+    const trimmedEmail = regEmail.trim().toLowerCase();
+
+    if (!firstName.trim() || !lastName.trim() || !trimmedEmail || !regPassword) {
       setError('First Name, Last Name, Email, and Password are required.');
       return;
     }
@@ -82,11 +89,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ initialView, onClose, onNa
     setLoading(true);
     try {
       await register({
-        firstName,
-        lastName,
-        email: regEmail,
-        phone,
-        country,
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        email: trimmedEmail,
+        phone: phone.trim(),
+        country: country.trim(),
         password: regPassword,
         confirmPassword,
         agreeToTerms: agreeTerms,
@@ -103,7 +110,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ initialView, onClose, onNa
 
   const handleForgotSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!loginEmail) {
+    e.stopPropagation();
+    if (!loginEmail.trim()) {
       setError('Please enter your email address.');
       return;
     }

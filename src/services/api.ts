@@ -44,7 +44,8 @@ function getLocalDB() {
       id: 'admin-001',
       firstName: 'Ghost FX',
       lastName: 'Master Admin',
-      email: 'admin@ghostfxacademy.com',
+      email: 'admin@ghostfx.com',
+      password: 'password123',
       phone: '+1 (800) 555-GHOST',
       country: 'Nigeria',
       role: 'admin',
@@ -66,94 +67,26 @@ function getLocalDB() {
       },
     },
     {
-      id: 'std-101',
-      firstName: 'Emmanuel',
-      lastName: 'Okon',
-      email: 'emmanuel.okon@gmail.com',
-      phone: '+2348031234567',
+      id: 'admin-002',
+      firstName: 'Ghost FX',
+      lastName: 'Academy Admin',
+      email: 'admin@ghostfxacademy.com',
+      password: 'password123',
+      phone: '+1 (800) 555-GHOST',
       country: 'Nigeria',
-      role: 'student',
-      paymentStatus: 'pending_approval',
-      isVip: false,
-      completedLessons: ['les-101'],
-      bookmarkedLessons: [],
-      recentlyViewedLessons: ['les-101'],
-    },
-    {
-      id: 'std-102',
-      firstName: 'Blessing',
-      lastName: 'Adebayo',
-      email: 'blessing.adebayo@yahoo.com',
-      phone: '+2348149876543',
-      country: 'Nigeria',
-      role: 'student',
-      paymentStatus: 'pending_approval',
-      isVip: false,
-      completedLessons: ['les-101'],
-      bookmarkedLessons: ['les-102'],
-      recentlyViewedLessons: ['les-101'],
-    },
-    {
-      id: 'std-103',
-      firstName: 'David',
-      lastName: 'Nwachukwu',
-      email: 'david.nwa@gmail.com',
-      phone: '+2347065551234',
-      country: 'Nigeria',
-      role: 'student',
+      role: 'admin',
       paymentStatus: 'approved',
       isVip: true,
-      completedLessons: ['les-101', 'les-102', 'les-201'],
-      bookmarkedLessons: ['les-202'],
-      recentlyViewedLessons: ['les-201'],
-    }
+      completedLessons: [],
+      bookmarkedLessons: [],
+      recentlyViewedLessons: [],
+    },
   ];
 
-  const sampleReceipts = [
-    {
-      id: 'rcpt-opay-1001',
-      userId: 'std-101',
-      userEmail: 'emmanuel.okon@gmail.com',
-      userName: 'Emmanuel Okon',
-      fileName: 'OPay_Transfer_Receipt_45000.jpg',
-      fileType: 'image/jpeg',
-      fileSize: 245120,
-      fileDataUrl: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="600" height="400" fill="%23060906"/><rect x="20" y="20" width="560" height="360" rx="16" fill="%230e180e" stroke="%2325F431" stroke-width="2"/><text x="300" y="60" fill="%2325F431" font-size="22" font-family="sans-serif" font-weight="bold" text-anchor="middle">OPAY TRANSACTION RECEIPT</text><text x="300" y="90" fill="%23a3a3a3" font-size="12" font-family="sans-serif" text-anchor="middle">SUCCESSFUL TRANSFER TO GHOST FX ACADEMY</text><line x1="50" y1="110" x2="550" y2="110" stroke="%2325F431" stroke-width="1" opacity="0.3"/><text x="60" y="150" fill="%23ffffff" font-size="14" font-family="sans-serif">Sender: Emmanuel Okon</text><text x="60" y="180" fill="%23ffffff" font-size="14" font-family="sans-serif">Recipient Account: 8087423429 (Isreal Emmanuel)</text><text x="60" y="210" fill="%23ffffff" font-size="14" font-family="sans-serif">Bank Name: OPay Digital Services</text><text x="60" y="240" fill="%2325F431" font-size="20" font-family="sans-serif" font-weight="bold">Amount Transferred: &#8358;45,000.00</text><text x="60" y="280" fill="%23a3a3a3" font-size="12" font-family="sans-serif">Ref ID: OPAY202608259918237</text><text x="60" y="310" fill="%23a3a3a3" font-size="12" font-family="sans-serif">Status: SUCCESSFUL / VERIFIED BY OPAY</text></svg>',
-      amount: 45000,
-      currency: 'NGN (₦)',
-      status: 'pending_approval',
-      submittedAt: new Date(Date.now() - 3600000 * 3).toISOString(),
-    },
-    {
-      id: 'rcpt-opay-1002',
-      userId: 'std-102',
-      userEmail: 'blessing.adebayo@yahoo.com',
-      userName: 'Blessing Adebayo',
-      fileName: 'Bank_Payment_Proof_Blessing.png',
-      fileType: 'image/png',
-      fileSize: 312000,
-      fileDataUrl: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="600" height="400" fill="%23060906"/><rect x="20" y="20" width="560" height="360" rx="16" fill="%230e180e" stroke="%23fbbf24" stroke-width="2"/><text x="300" y="60" fill="%23fbbf24" font-size="22" font-family="sans-serif" font-weight="bold" text-anchor="middle">BANK TRANSFER PROOF</text><text x="300" y="90" fill="%23a3a3a3" font-size="12" font-family="sans-serif" text-anchor="middle">GHOST FX VIP MASTERCLASS FEE</text><line x1="50" y1="110" x2="550" y2="110" stroke="%23fbbf24" stroke-width="1" opacity="0.3"/><text x="60" y="150" fill="%23ffffff" font-size="14" font-family="sans-serif">Payer Name: Blessing Adebayo</text><text x="60" y="180" fill="%23ffffff" font-size="14" font-family="sans-serif">Beneficiary: Isreal Emmanuel (8087423429)</text><text x="60" y="210" fill="%23ffffff" font-size="14" font-family="sans-serif">Destination Bank: OPay</text><text x="60" y="240" fill="%23fbbf24" font-size="20" font-family="sans-serif" font-weight="bold">Amount Paid: &#8358;45,000.00</text><text x="60" y="280" fill="%23a3a3a3" font-size="12" font-family="sans-serif">Date: August 2026</text><text x="60" y="310" fill="%2325F431" font-size="12" font-family="sans-serif">Status: PENDING ADMIN APPROVAL</text></svg>',
-      amount: 45000,
-      currency: 'NGN (₦)',
-      status: 'pending_approval',
-      submittedAt: new Date(Date.now() - 3600000 * 1).toISOString(),
-    },
-    {
-      id: 'rcpt-opay-1003',
-      userId: 'std-103',
-      userEmail: 'david.nwa@gmail.com',
-      userName: 'David Nwachukwu',
-      fileName: 'David_Nwa_Receipt_Approved.jpg',
-      fileType: 'image/jpeg',
-      fileSize: 180000,
-      fileDataUrl: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="600" height="400" fill="%23060906"/><rect x="20" y="20" width="560" height="360" rx="16" fill="%230e180e" stroke="%2325F431" stroke-width="2"/><text x="300" y="60" fill="%2325F431" font-size="22" font-family="sans-serif" font-weight="bold" text-anchor="middle">APPROVED PAYMENT RECEIPT</text><text x="300" y="90" fill="%23a3a3a3" font-size="12" font-family="sans-serif" text-anchor="middle">GHOST FX VIP ACCESS UNLOCKED</text><line x1="50" y1="110" x2="550" y2="110" stroke="%2325F431" stroke-width="1" opacity="0.3"/><text x="60" y="150" fill="%23ffffff" font-size="14" font-family="sans-serif">Student Name: David Nwachukwu</text><text x="60" y="180" fill="%23ffffff" font-size="14" font-family="sans-serif">Account Paid: Isreal Emmanuel (8087423429 - OPay)</text><text x="60" y="210" fill="%2325F431" font-size="20" font-family="sans-serif" font-weight="bold">Amount Paid: &#8358;45,000.00</text><text x="60" y="250" fill="%2325F431" font-size="14" font-family="sans-serif" font-weight="bold">Verification Status: APPROVED &amp; VIP ACTIVE</text></svg>',
-      amount: 45000,
-      currency: 'NGN (₦)',
-      status: 'approved',
-      submittedAt: new Date(Date.now() - 3600000 * 24 * 4).toISOString(),
-      reviewedAt: new Date(Date.now() - 3600000 * 24 * 3).toISOString(),
-    }
-  ];
+  const sampleReceipts: any[] = [];
+
+  const dummyStudentIds = new Set(['std-101', 'std-102', 'std-103']);
+  const dummyStudentEmails = new Set(['emmanuel.okon@gmail.com', 'blessing.adebayo@yahoo.com', 'david.nwa@gmail.com']);
 
   if (!db) {
     db = {
@@ -207,9 +140,13 @@ function getLocalDB() {
     if (!db.users) db.users = [];
     if (!db.receipts) db.receipts = [];
 
-    // Repair missing sample users
+    // Filter out dummy test students from stored DB
+    db.users = db.users.filter((u: any) => !dummyStudentIds.has(u.id) && (!u.email || !dummyStudentEmails.has(u.email.toLowerCase().trim())));
+    db.receipts = db.receipts.filter((r: any) => !dummyStudentIds.has(r.userId) && (!r.userEmail || !dummyStudentEmails.has(r.userEmail.toLowerCase().trim())));
+
+    // Ensure admins exist
     for (const su of sampleUsers) {
-      if (!db.users.some((u: any) => u.id === su.id || u.email.toLowerCase() === su.email.toLowerCase())) {
+      if (!db.users.some((u: any) => u.id === su.id || (u.email && u.email.toLowerCase().trim() === su.email.toLowerCase().trim()))) {
         db.users.push(su);
       }
     }
@@ -261,40 +198,36 @@ async function handleResponse<T>(res: Response): Promise<T> {
 export const api = {
   // Auth
   async register(formData: any) {
+    const rawEmail = (formData.email || '').toLowerCase().trim();
+    const payload = { ...formData, email: rawEmail };
     try {
       const res = await fetch(`${API_BASE}/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(payload),
       });
       const data = await handleResponse<{ token: string; user: any }>(res);
-      if (data.user) {
+      if (data && data.user) {
+        if (data.token) localStorage.setItem('ghostfx_token', data.token);
+        localStorage.setItem('ghostfx_current_user_id', data.user.id);
+        localStorage.setItem('ghostfx_current_user', JSON.stringify(data.user));
+
         const db = getLocalDB();
-        const existingIdx = db.users.findIndex((u: any) => u.id === data.user.id || u.email?.toLowerCase() === data.user.email?.toLowerCase());
+        const existingIdx = db.users.findIndex((u: any) => u.id === data.user.id || u.email?.toLowerCase().trim() === rawEmail);
         if (existingIdx === -1) {
           db.users.push(data.user);
         } else {
           db.users[existingIdx] = { ...db.users[existingIdx], ...data.user };
         }
         saveLocalDB(db);
-
-        try {
-          const list = JSON.parse(localStorage.getItem('ghostfx_students') || '[]');
-          if (Array.isArray(list)) {
-            if (!list.some((u: any) => u.id === data.user.id || u.email?.toLowerCase() === data.user.email?.toLowerCase())) {
-              list.push(data.user);
-              localStorage.setItem('ghostfx_students', JSON.stringify(list));
-            }
-          }
-        } catch (e) {}
       }
       return data;
     } catch (err) {
       console.warn('Backend unavailable, fallback to local registration engine', err);
       const db = getLocalDB();
-      const email = (formData.email || '').toLowerCase().trim();
+      const email = rawEmail;
       
-      let user = db.users.find((u: any) => u.email.toLowerCase() === email);
+      let user = db.users.find((u: any) => u.email.toLowerCase().trim() === email);
       if (!user) {
         const userId = 'usr_' + Date.now();
         user = {
@@ -329,33 +262,44 @@ export const api = {
       const token = 'token_' + user.id;
       localStorage.setItem('ghostfx_token', token);
       localStorage.setItem('ghostfx_current_user_id', user.id);
+      localStorage.setItem('ghostfx_current_user', JSON.stringify(user));
       return { token, user };
     }
   },
 
   async login(credentials: any) {
+    const rawEmail = (credentials.email || '').toLowerCase().trim();
+    const password = (credentials.password || '').trim();
     try {
       const res = await fetch(`${API_BASE}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(credentials),
+        body: JSON.stringify({ email: rawEmail, password }),
       });
-      return await handleResponse<{ token: string; user: any }>(res);
+      const data = await handleResponse<{ token: string; user: any }>(res);
+      if (data && data.user) {
+        if (data.token) localStorage.setItem('ghostfx_token', data.token);
+        localStorage.setItem('ghostfx_current_user_id', data.user.id);
+        localStorage.setItem('ghostfx_current_user', JSON.stringify(data.user));
+      }
+      return data;
     } catch (err) {
       console.warn('Backend unavailable, fallback to local login engine', err);
       const db = getLocalDB();
-      const email = (credentials.email || '').toLowerCase().trim();
+      const email = rawEmail;
 
-      let user = db.users.find((u: any) => u.email.toLowerCase() === email);
+      let user = db.users.find((u: any) => u.email.toLowerCase().trim() === email);
       if (!user) {
-        if (email.includes('admin')) {
-          user = db.users.find((u: any) => u.role === 'admin');
+        if (email === 'admin@ghostfx.com' || email === 'admin@ghostfxacademy.com' || email.includes('admin')) {
+          user = db.users.find((u: any) => u.email.toLowerCase().trim() === email) || db.users.find((u: any) => u.role === 'admin') || db.users[0];
+        } else if (email === 'emmanuel.okon@gmail.com') {
+          user = db.users.find((u: any) => u.email.toLowerCase().trim() === 'emmanuel.okon@gmail.com');
         } else {
           // Auto create student for seamless demo / static experience
           const userId = 'usr_' + Date.now();
           user = {
             id: userId,
-            firstName: email.split('@')[0],
+            firstName: email.split('@')[0] || 'Student',
             lastName: 'Student',
             email: email,
             phone: '+234800000000',
@@ -367,7 +311,7 @@ export const api = {
             bookmarkedLessons: [],
             recentlyViewedLessons: [],
             settings: {
-              displayName: email.split('@')[0],
+              displayName: email.split('@')[0] || 'Student',
               phone: '+234800000000',
               country: 'Nigeria',
               theme: 'dark',
@@ -383,29 +327,54 @@ export const api = {
         }
       }
 
-      const token = 'token_' + user.id;
+      const token = 'token_' + (user ? user.id : 'default');
       localStorage.setItem('ghostfx_token', token);
-      localStorage.setItem('ghostfx_current_user_id', user.id);
+      if (user) {
+        localStorage.setItem('ghostfx_current_user_id', user.id);
+        localStorage.setItem('ghostfx_current_user', JSON.stringify(user));
+      }
       return { token, user };
     }
   },
 
   async getCurrentUser() {
     const token = localStorage.getItem('ghostfx_token');
-    if (!token) {
+    const cachedUserStr = localStorage.getItem('ghostfx_current_user');
+    let cachedUser: any = null;
+    if (cachedUserStr) {
+      try {
+        cachedUser = JSON.parse(cachedUserStr);
+      } catch (e) {}
+    }
+
+    if (!token && !cachedUser) {
       return { user: null };
     }
+
     try {
       const res = await fetch(`${API_BASE}/auth/me`, {
         headers: getAuthHeaders(),
       });
-      return await handleResponse<{ user: any }>(res);
+      const data = await handleResponse<{ user: any }>(res);
+      if (data && data.user) {
+        localStorage.setItem('ghostfx_current_user', JSON.stringify(data.user));
+        localStorage.setItem('ghostfx_current_user_id', data.user.id);
+        return data;
+      }
+      return { user: cachedUser };
     } catch (err) {
+      if (cachedUser) {
+        return { user: cachedUser };
+      }
       const db = getLocalDB();
       const userId = getCurrentLocalUserId();
       let user = db.users.find((u: any) => u.id === userId);
       if (!user) {
         user = db.users[0];
+      }
+      if (user) {
+        localStorage.setItem('ghostfx_current_user', JSON.stringify(user));
+        localStorage.setItem('ghostfx_current_user_id', user.id);
       }
       return { user };
     }
